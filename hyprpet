@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# HyprPet launcher — auto-detects Hyprland/wlroots (Quickshell) or GNOME/X11 (PySide6)
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+PROJECT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+
+PET=""
+BREED=""
+NAME=""
+SCALE=""
+BACKEND="auto"
+
+usage() {
+    cat <<'EOF'
+HyprPet - Desktop Pet Companion for Hyprland & GNOME
+
+Usage:
+  hyprpet [options]
+
+Options:
+  -p, --pet <id>         Start with a specific pet: cat, dog, both, or custom pack id
+  -b, --breed <id>       Start with a specific breed/coat (e.g. tuxedo, calico, husky, corgi)
+  -n, --name <name>      Set a custom name for your pet
+  -s, --scale <1-6>      Pixel art scale multiplier (default: 3)
+      --backend <mode>   auto (default), quickshell (Hyprland/wlroots), or gnome (GNOME/X11)
+  -l, --list             List available bundled and custom sprite packs & breeds
+  -h, --help             Show this help message
+
+Examples:
+  hyprpet                                      # Launch saved desktop companion
+  hyprpet --pet cat --breed tuxedo --name Luna # Tuxedo cat named Luna
+  hyprpet --pet dog --breed husky --name Kuro  # Siberian Husky named Kuro
+  hyprpet --backend gnome                      # Force GNOME / PySide6 backend
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -p|--pet)
+            PET="${2:-}"
+            shift 2
+            ;;
+        -b|--breed)
+            BREED="${2:-}"
+            shift 2
+            ;;
+        -n|--name)
+            NAME="${2:-}"
+            shift 2
+            ;;
+        -s|--scale)
+            SCALE="${2:-}"
+            shift 2
+            ;;
+        --backend)
+            BACKEND="${2:-auto}"
+            shift 2
+            ;;
+        -l|--list)
+            python3 "$PROJECT_DIR/scripts/discover_packs.py" | python3 -c "
+import json, sys
+packs = json.load(sys.stdin)
+for p in packs:
+    tag = 'custom' if p.get('custom') else 'bundled'
+    breeds = ', '.join(b['id'] for b in p.get('breeds', []))
+    print(f\"{p['id']:<10} {p['species']:<12} [{tag}]  breeds: {breeds}\")
+"
+            exit 0
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            usage >&2
+            exit 1
+            ;;
+    esac
+done
+
+export HYPRPET_PET="$PET"
+export HYPRPET_BREED="$BREED"
+export HYPRPET_NAME="$NAME"
+export HYPRPET_SCALE="$SCALE"
+
+if [[ "$BACKEND" == "auto" ]]; then
+    DESKTOP_LC="$(printf '%s' "${XDG_CURRENT_DESKTOP:-}" | tr '[:upper:]' '[:lower:]')"
+    if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" || -n "${SWAYSOCK:-}" || -n "${NIRI_SOCKET:-}" ]]; then
+        BACKEND="quickshell"
+    elif [[ "$DESKTOP_LC" == *"gnome"* || "$DESKTOP_LC" == *"kde"* || "$DESKTOP_LC" == *"xfce"* || "$DESKTOP_LC" == *"cinnamon"* ]]; then
+        BACKEND="gnome"
+    elif command -v quickshell >/dev/null 2>&1; then
+        BACKEND="quickshell"
+    else
+        BACKEND="gnome"
+    fi
+fi
+
+if [[ "$BACKEND" == "gnome" ]]; then
+    exec python3 "$PROJECT_DIR/gnome_pet.py"
+fi
+
+if ! command -v quickshell >/dev/null 2>&1; then
+    echo "Quickshell not found; falling back to GNOME/Qt6 backend..." >&2
+    exec python3 "$PROJECT_DIR/gnome_pet.py"
+fi
+
+exec quickshell -p "$PROJECT_DIR/shell.qml"

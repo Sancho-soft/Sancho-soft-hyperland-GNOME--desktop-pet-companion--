@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# HyprPet — Pet Customization GUI launcher
+set -euo pipefail
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+    DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+    SOURCE="$(readlink "$SOURCE")"
+    [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+PROJECT_DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+
+if ! command -v quickshell >/dev/null 2>&1; then
+    echo "Error: quickshell is not installed." >&2
+    exit 1
+fi
+
+export __EGL_VENDOR_LIBRARY_FILENAMES="${__EGL_VENDOR_LIBRARY_FILENAMES:-/usr/share/glvnd/egl_vendor.d/50_mesa.json}"
+exec quickshell -p "$PROJECT_DIR/settings.qml"
+

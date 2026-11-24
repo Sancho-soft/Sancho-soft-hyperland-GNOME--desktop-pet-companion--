@@ -1,0 +1,42 @@
+{
+  "id": "dog",
+  "name": "Biscuit",
+  "species": "Dog",
+  "spriteSheet": "spritesheet.png",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "defaultScale": 3,
+  "walkSpeed": 115,
+  "treat": "bone",
+  "treatLabel": "Crunchy Bone",
+  "accentColor": "#e89e48",
+  "defaultBreed": "shiba",
+  "breeds": [
+    { "id": "shiba",       "name": "Shiba Inu",        "swatch": "#e89e48", "accentColor": "#e89e48", "spriteSheet": "variants/shiba.png" },
+    { "id": "husky",       "name": "Siberian Husky",   "swatch": "#7a8696", "accentColor": "#6accff", "spriteSheet": "variants/husky.png" },
+    { "id": "black_shiba", "name": "Black & Tan",      "swatch": "#3a3840", "accentColor": "#d49a3a", "spriteSheet": "variants/black_shiba.png" },
+    { "id": "golden",      "name": "Golden Retriever", "swatch": "#ecba62", "accentColor": "#ecba62", "spriteSheet": "variants/golden.png" },
+    { "id": "dalmatian",   "name": "Dalmatian",        "swatch": "#f8f9fc", "accentColor": "#e44e5c", "spriteSheet": "variants/dalmatian.png" },
+    { "id": "corgi",       "name": "Tricolor Corgi",   "swatch": "#e29448", "accentColor": "#5c8ee8", "spriteSheet": "variants/corgi.png" }
+  ],
+  "animations": {
+    "idle":  { "row": 0, "frames": 4, "fps": 5 },
+    "walk":  { "row": 1, "frames": 4, "fps": 9 },
+    "sit":   { "row": 2, "frames": 4, "fps": 4 },
+    "sleep": { "row": 3, "frames": 4, "fps": 2 },
+    "happy": { "row": 4, "frames": 4, "fps": 9 },
+    "eat":   { "row": 5, "frames": 4, "fps": 7 },
+    "drag":  { "row": 6, "frames": 4, "fps": 8 },
+    "climb": { "row": 7, "frames": 4, "fps": 8 }
+  },
+  "phrases": {
+    "pet": ["arf!", "*tail wagging*", "good pup!", "boop!"],
+    "feed": ["cronch cronch!", "best treat ever!", "woof! yummy!"],
+    "sleep": ["zzz...", "*tiny snore*", "dreaming of bones~"],
+    "wake": ["*shake shake*", "arf! let's play!", "zoomies time!"],
+    "drag": ["bork?!", "air swimming!", "whoaaa!"],
+    "climb": ["spider pup!", "up up up!", "arf! look at me!"],
+    "ledge": ["king of the desk!", "bork from above!", "cozy spot!"],
+    "hungry": ["woof... snacks?", "*puppy eyes*"]
+  }
+}

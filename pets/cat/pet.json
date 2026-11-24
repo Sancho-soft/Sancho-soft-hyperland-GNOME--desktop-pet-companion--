@@ -1,0 +1,42 @@
+{
+  "id": "cat",
+  "name": "Mochi",
+  "species": "Cat",
+  "spriteSheet": "spritesheet.png",
+  "frameWidth": 32,
+  "frameHeight": 32,
+  "defaultScale": 3,
+  "walkSpeed": 95,
+  "treat": "fish",
+  "treatLabel": "Fish Treat",
+  "accentColor": "#f2994a",
+  "defaultBreed": "ginger",
+  "breeds": [
+    { "id": "ginger",       "name": "Ginger Tabby", "swatch": "#f2994a", "accentColor": "#f2994a", "spriteSheet": "variants/ginger.png" },
+    { "id": "tuxedo",       "name": "Tuxedo",       "swatch": "#383a44", "accentColor": "#da4e60", "spriteSheet": "variants/tuxedo.png" },
+    { "id": "calico",       "name": "Calico",       "swatch": "#ec863a", "accentColor": "#a672d4", "spriteSheet": "variants/calico.png" },
+    { "id": "siamese",      "name": "Siamese",      "swatch": "#eee0ca", "accentColor": "#58b6f0", "spriteSheet": "variants/siamese.png" },
+    { "id": "russian_blue", "name": "Russian Blue", "swatch": "#8090a4", "accentColor": "#89b4fa", "spriteSheet": "variants/russian_blue.png" },
+    { "id": "snow",         "name": "Snow White",   "swatch": "#f4f6fc", "accentColor": "#ec82a6", "spriteSheet": "variants/snow.png" }
+  ],
+  "animations": {
+    "idle":  { "row": 0, "frames": 4, "fps": 4 },
+    "walk":  { "row": 1, "frames": 4, "fps": 8 },
+    "sit":   { "row": 2, "frames": 4, "fps": 3 },
+    "sleep": { "row": 3, "frames": 4, "fps": 2 },
+    "happy": { "row": 4, "frames": 4, "fps": 8 },
+    "eat":   { "row": 5, "frames": 4, "fps": 6 },
+    "drag":  { "row": 6, "frames": 4, "fps": 8 },
+    "climb": { "row": 7, "frames": 4, "fps": 7 }
+  },
+  "phrases": {
+    "pet": ["purrr~", "nyaa~", "*kneads paws*", "more headpats!"],
+    "feed": ["munch munch!", "yummy fish!", "nom nom~"],
+    "sleep": ["zzz...", "*soft purr*", "nap time~"],
+    "wake": ["*big stretch*", "mrrrow?", "ready to explore!"],
+    "drag": ["mrooow?!", "put me down!", "wheee~!"],
+    "climb": ["climbin'~", "high ground!", "parkour~"],
+    "ledge": ["nice view up here~", "cozy perch!", "*tail dangles*"],
+    "hungry": ["meow... hungry!", "fish please?"]
+  }
+}
