@@ -32,8 +32,8 @@ pacman -S quickshell python pyside6
 ## Quick Start
 
 ```bash
-git clone https://github.com/Sancho-soft/hyperland-desktop-pet-companion-.git
-cd hyperland-desktop-pet-companion-
+git clone https://github.com/Sancho-soft/Sancho-soft-hyperland-GNOME--desktop-pet-companion--.git
+cd Sancho-soft-hyperland-GNOME--desktop-pet-companion--
 
 ./hyprpet                                      # Launch saved companion (auto-detects Hyprland or GNOME)
 ./hyprpet --pet cat --breed tuxedo --name Luna # Tuxedo cat named Luna
