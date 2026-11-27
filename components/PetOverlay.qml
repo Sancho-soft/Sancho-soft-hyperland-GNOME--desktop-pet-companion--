@@ -66,6 +66,7 @@ PanelWindow {
             frameHeight: 32,
             defaultScale: 3,
             walkSpeed: 95,
+            canClimb: true,
             treat: "fish",
             accentColor: "#f2994a",
             defaultBreed: "ginger",
@@ -78,10 +79,30 @@ PanelWindow {
                 happy: { row: 4, frames: 4, fps: 8 },
                 eat:   { row: 5, frames: 4, fps: 6 },
                 drag:  { row: 6, frames: 4, fps: 8 },
-                climb: { row: 7, frames: 4, fps: 7 }
+                climb: { row: 7, frames: 4, fps: 7 },
+                jump:  { row: 8, frames: 4, fps: 8 },
+                fall:  { row: 9, frames: 4, fps: 8 }
             },
             phrases: {}
         });
+    }
+
+    readonly property bool canClimb: (pack && pack.canClimb !== undefined) ? (pack.canClimb === true) : (packId !== "dog")
+    readonly property bool effectiveClimbEdges: canClimb && climbEdges
+    readonly property bool effectiveJumpWidgets: canClimb && jumpWidgets
+
+    onCanClimbChanged: {
+        if (!canClimb) {
+            currentLedge = null;
+            targetLedge = null;
+            climbingWidget = null;
+            climbForTarget = false;
+            isClimbJump = false;
+            if (behaviorState === "climb" || behaviorState === "seek_widget") {
+                behaviorState = "idle";
+                onGround = false;
+            }
+        }
     }
 
     readonly property var activeBreed: {
@@ -120,7 +141,7 @@ PanelWindow {
 
     // Jumpable/perchable ledges derived from Hyprland desktop widgets (Clock, GitHub widget, etc.) & windows
     readonly property var activeLedges: {
-        if (!jumpWidgets) return [];
+        if (!effectiveJumpWidgets) return [];
         const list = [];
         const sources = alwaysOnTop
             ? (desktopWidgets || []).concat(openWindows || [])
@@ -133,24 +154,47 @@ PanelWindow {
                     id: s.id + ":top",
                     kind: s.kind,
                     name: s.name || "widget",
+                    climbOnly: false,
                     x: s.x,
                     y: s.y,
                     w: s.w,
                     h: s.h,
                     standY: Math.max(minY, s.y - petH + Math.round(petH * 0.12))
                 });
-            } else {
+            } else if (effectiveClimbEdges) {
                 const bottomY = s.y + s.h;
                 if (bottomY < floorY - petH * 0.6) {
+                    // Top-left / top-right widget with no standing room on top:
+                    // cat grips & climbs its vertical side edge, then jumps off (never walks/sits floating under it).
+                    const leftGripX = s.x - Math.round(petW * 0.78);
+                    const rightGripX = s.x + s.w - Math.round(petW * 0.22);
+                    const canLeft = leftGripX >= minX;
+                    const canRight = rightGripX <= maxX;
+                    if (!canLeft && !canRight) continue;
+                    const midX = (minX + maxX) * 0.5;
+                    let useRight = false;
+                    if (canLeft && canRight) {
+                        useRight = Math.abs(rightGripX - midX) < Math.abs(leftGripX - midX);
+                    } else {
+                        useRight = canRight;
+                    }
+                    const gripX = useRight ? rightGripX : leftGripX;
+                    const gripTopY = Math.max(minY + 4, s.y - Math.round(petH * 0.10));
+                    const gripBottomY = Math.max(gripTopY + 24, Math.min(floorY - petH, bottomY - Math.round(petH * 0.78)));
                     list.push({
-                        id: s.id + ":lip",
+                        id: s.id + ":side",
                         kind: s.kind,
                         name: s.name || "widget",
+                        climbOnly: true,
                         x: s.x,
-                        y: bottomY,
+                        y: s.y,
                         w: s.w,
                         h: s.h,
-                        standY: Math.max(minY, bottomY - Math.round(petH * 0.35))
+                        gripX: gripX,
+                        gripFacingLeft: useRight,
+                        gripTopY: gripTopY,
+                        gripBottomY: gripBottomY,
+                        standY: gripBottomY
                     });
                 }
             }
@@ -166,10 +210,14 @@ PanelWindow {
     property real vy: 0
     property bool facingLeft: false
     property bool onGround: false
+    property bool isJumping: false
+    property bool isClimbJump: false
     property var currentLedge: null
 
     // Smart widget pathfinding & wall climbing state
     property var targetLedge: null
+    property var climbingWidget: null
+    property string lastClimbedWidgetId: ""
     property bool climbForTarget: false
     property int climbSide: 1
     property real climbTargetY: 220
@@ -229,8 +277,12 @@ PanelWindow {
     readonly property string currentAnimName: {
         if (isDragging || behaviorState === "drag") return "drag";
         if (behaviorState === "climb") return "climb";
+        if (!onGround) {
+            if (isClimbJump) return "jump";
+            if ((isJumping && vy <= 140) || vy < -40) return "jump";
+            return "fall";
+        }
         if (behaviorState === "chase_treat" || behaviorState === "seek_widget") return "walk";
-        if (!onGround && Math.abs(vy) > 160) return "drag";
         return behaviorState;
     }
 
@@ -280,15 +332,18 @@ PanelWindow {
         if (cfg.climbEdges !== undefined) {
             climbEdges = cfg.climbEdges !== false;
             if (!climbEdges && behaviorState === "climb") {
+                climbingWidget = null;
                 behaviorState = "idle";
                 onGround = false;
             }
         }
         if (cfg.jumpWidgets !== undefined) {
             jumpWidgets = cfg.jumpWidgets !== false;
-            if (!jumpWidgets && currentLedge !== null) {
+            if (!jumpWidgets && (currentLedge !== null || climbingWidget !== null)) {
                 currentLedge = null;
                 targetLedge = null;
+                climbingWidget = null;
+                if (behaviorState === "climb") behaviorState = "idle";
                 onGround = false;
             }
         }
@@ -395,6 +450,8 @@ PanelWindow {
         if (onGround) {
             vy = -240;
             onGround = false;
+            isJumping = true;
+            isClimbJump = false;
         }
         for (let i = 0; i < 4; i++) {
             spawnParticle("heart", petW * (0.18 + i * 0.2), petH * 0.12 - (i % 2) * 8);
@@ -417,6 +474,7 @@ PanelWindow {
         targetLedge = null;
 
         if (behaviorState === "climb") {
+            climbingWidget = null;
             onGround = false;
         }
         if (currentLedge !== null) {
@@ -440,6 +498,7 @@ PanelWindow {
             showSpeech(pickPhrase("wake"), 2000);
         } else {
             if (behaviorState === "climb") {
+                climbingWidget = null;
                 onGround = false;
             }
             behaviorState = "sleep";
@@ -470,6 +529,8 @@ PanelWindow {
         if (onGround) {
             vy = -300;
             onGround = false;
+            isJumping = true;
+            isClimbJump = false;
         }
         showSpeech("zoomies!", 1800);
         for (let i = 0; i < 3; i++) {
@@ -479,33 +540,65 @@ PanelWindow {
     }
 
     function launchJumpOnto(target) {
-        const targetX = target.x + Math.min(target.w - petW, Math.max(0, target.w * 0.3 + Math.random() * target.w * 0.4));
+        if (!canClimb) return;
+        const targetX = target.climbOnly
+            ? target.gripX
+            : (target.x + Math.min(target.w - petW, Math.max(0, target.w * 0.3 + Math.random() * target.w * 0.4)));
+        const targetY = target.climbOnly ? target.gripBottomY : target.standY;
         const dx = targetX - petX;
-        const dy = petY - target.standY;
+        const dy = petY - targetY;
         const gravity = 1480.0;
-        const apexExtra = 80;
-        const rise = Math.max(55, dy + apexExtra);
+        const headroom = Math.max(12, Math.min(petY, targetY) - minY - 4);
+        const apexExtra = Math.min(80, headroom);
+        const rise = Math.max(24, dy + apexExtra);
         const jumpVy = -Math.sqrt(2 * gravity * rise);
         const tUp = -jumpVy / gravity;
         const tDown = Math.sqrt(2 * Math.max(10, rise - dy) / gravity);
         const totalT = Math.max(0.32, tUp + tDown);
 
         currentLedge = null;
+        climbingWidget = null;
         targetLedge = null;
         climbForTarget = false;
         onGround = false;
+        isJumping = true;
+        isClimbJump = true;
         vx = Math.max(-760, Math.min(760, dx / totalT));
         vy = jumpVy;
         facingLeft = vx < 0;
-        behaviorState = "happy";
+        behaviorState = "idle";
         stateTimeLeft = 1.6;
         showSpeech("hop!", 1400);
         spawnParticle("sparkle", petW * 0.5, petH * 0.8);
     }
 
-    function startWallClimb(side, explicitTargetY) {
-        if (!climbEdges) return false;
+    function startWidgetClimb(lg) {
+        if (!effectiveClimbEdges || !lg || !lg.climbOnly) return false;
         currentLedge = null;
+        targetLedge = null;
+        climbingWidget = lg;
+        lastClimbedWidgetId = lg.id;
+        climbSide = lg.gripFacingLeft ? -1 : 1;
+        petX = lg.gripX;
+        petY = Math.max(lg.gripTopY, Math.min(lg.gripBottomY, petY));
+        facingLeft = lg.gripFacingLeft;
+        behaviorState = "climb";
+        vx = 0;
+        vy = 0;
+        onGround = false;
+        isJumping = false;
+        isClimbJump = false;
+        climbTargetY = lg.gripTopY;
+        stateTimeLeft = 9.0;
+        showSpeech(pickPhrase("climb"), 1800);
+        spawnParticle("sparkle", petW * 0.5, petH * 0.2);
+        return true;
+    }
+
+    function startWallClimb(side, explicitTargetY) {
+        if (!effectiveClimbEdges) return false;
+        currentLedge = null;
+        climbingWidget = null;
         climbSide = side;
         petX = side < 0 ? minX : maxX;
         facingLeft = side < 0;
@@ -513,6 +606,8 @@ PanelWindow {
         vx = 0;
         vy = 0;
         onGround = false;
+        isJumping = false;
+        isClimbJump = false;
 
         let targetY = explicitTargetY !== undefined
             ? explicitTargetY
@@ -538,13 +633,15 @@ PanelWindow {
     }
 
     function leapFromWall() {
+        const wasWidgetId = climbingWidget ? climbingWidget.id : "";
         const awayDir = -climbSide;
         facingLeft = awayDir < 0;
         behaviorState = "idle";
         currentLedge = null;
+        climbingWidget = null;
         onGround = false;
 
-        if (targetLedge !== null) {
+        if (targetLedge !== null && targetLedge.id !== wasWidgetId) {
             launchJumpOnto(targetLedge);
             return;
         }
@@ -552,7 +649,8 @@ PanelWindow {
         const ledges = activeLedges;
         for (let i = 0; i < ledges.length; i++) {
             const lg = ledges[i];
-            const lgCenter = lg.x + lg.w * 0.5;
+            if (lg.id === wasWidgetId) continue;
+            const lgCenter = lg.climbOnly ? (lg.gripX + petW * 0.5) : (lg.x + lg.w * 0.5);
             const dx = lgCenter - (petX + petW * 0.5);
             const sameDir = (awayDir > 0 && dx > 10) || (awayDir < 0 && dx < -10);
             if (sameDir && Math.abs(dx) < 560 && lg.standY >= petY - 140) {
@@ -562,13 +660,15 @@ PanelWindow {
         }
         vx = awayDir * (220 + Math.random() * 140);
         vy = -300 - Math.random() * 100;
+        isJumping = true;
+        isClimbJump = false;
         stateTimeLeft = 2.0;
     }
 
     // Smart pathfinding to ANY desktop widget (walks to low widgets like Clock & hops on,
     // or walks to screen wall -> climbs up -> leaps onto high widgets like GitHub Contribs!)
     function seekRandomWidget() {
-        if (!jumpWidgets || activeLedges.length === 0) return false;
+        if (!effectiveJumpWidgets || activeLedges.length === 0) return false;
         const ledges = activeLedges;
         const candidates = [];
         for (let i = 0; i < ledges.length; i++) {
@@ -586,11 +686,13 @@ PanelWindow {
         if (currentLedge !== null) {
             currentLedge = null;
             onGround = false;
+            isJumping = true;
+            isClimbJump = false;
             vy = -160;
         }
 
         targetLedge = picked;
-        climbForTarget = (dy > 380 && climbEdges);
+        climbForTarget = (dy > 380 && effectiveClimbEdges);
         behaviorState = "seek_widget";
         stateTimeLeft = 14.0;
         showSpeech("heading to " + (picked.name || "widget") + "!", 1600);
@@ -598,8 +700,12 @@ PanelWindow {
     }
 
     function startClimbOrJump() {
+        if (!canClimb) {
+            startZoomies();
+            return;
+        }
         if (seekRandomWidget()) return;
-        if (climbEdges) {
+        if (effectiveClimbEdges) {
             const nearRight = (maxX - petX) < (petX - minX);
             startWallClimb(nearRight ? 1 : -1);
             return;
@@ -670,6 +776,8 @@ PanelWindow {
             const hopDir = (petX > overlay.width * 0.5) ? -1 : 1;
             currentLedge = null;
             onGround = false;
+            isJumping = true;
+            isClimbJump = false;
             vx = hopDir * (160 + Math.random() * 90);
             vy = -220;
             facingLeft = hopDir < 0;
@@ -679,7 +787,7 @@ PanelWindow {
         }
 
         // Enthusiastically seek & jump onto desktop widgets (Clock, GitHub widget, etc.)!
-        if (jumpWidgets && activeLedges.length > 0 && Math.random() < 0.40) {
+        if (effectiveJumpWidgets && activeLedges.length > 0 && Math.random() < 0.40) {
             if (seekRandomWidget()) return;
         }
 
@@ -863,6 +971,9 @@ PanelWindow {
                     overlay.isDragging = true;
                     overlay.currentLedge = null;
                     overlay.targetLedge = null;
+                    overlay.climbingWidget = null;
+                    overlay.isJumping = false;
+                    overlay.isClimbJump = false;
                     overlay.behaviorState = "drag";
                     overlay.vx = 0;
                     overlay.vy = 0;
@@ -897,7 +1008,8 @@ PanelWindow {
                 overlay.isDragging = false;
 
                 if (wasDragging) {
-                    if (overlay.climbEdges && Math.abs(overlay.dragVx) < 260 && overlay.petY < overlay.floorY - 40) {
+                    overlay.lastClimbedWidgetId = "";
+                    if (overlay.effectiveClimbEdges && Math.abs(overlay.dragVx) < 260 && overlay.petY < overlay.floorY - 40) {
                         if (overlay.petX <= overlay.minX + 12) {
                             overlay.startWallClimb(-1);
                             return;
@@ -906,9 +1018,22 @@ PanelWindow {
                             overlay.startWallClimb(1);
                             return;
                         }
+                        const ledges = overlay.activeLedges;
+                        for (let i = 0; i < ledges.length; i++) {
+                            const lg = ledges[i];
+                            if (lg.climbOnly
+                                && Math.abs(overlay.petX - lg.gripX) <= overlay.petW * 0.65
+                                && overlay.petY >= lg.gripTopY - 12
+                                && overlay.petY <= lg.gripBottomY + 24) {
+                                overlay.startWidgetClimb(lg);
+                                return;
+                            }
+                        }
                     }
                     overlay.vx = overlay.dragVx;
                     overlay.vy = overlay.dragVy;
+                    overlay.isJumping = false;
+                    overlay.isClimbJump = false;
                     overlay.onGround = (overlay.petY >= overlay.floorY - 1 && overlay.vy >= 0);
                     overlay.behaviorState = "idle";
                     overlay.stateTimeLeft = 1.6;
@@ -991,6 +1116,7 @@ PanelWindow {
         onClimbEdgesToggled: {
             overlay.climbEdges = !overlay.climbEdges;
             if (!overlay.climbEdges && overlay.behaviorState === "climb") {
+                overlay.climbingWidget = null;
                 overlay.behaviorState = "idle";
                 overlay.onGround = false;
             }
@@ -998,9 +1124,11 @@ PanelWindow {
         }
         onJumpWidgetsToggled: {
             overlay.jumpWidgets = !overlay.jumpWidgets;
-            if (!overlay.jumpWidgets && overlay.currentLedge !== null) {
+            if (!overlay.jumpWidgets && (overlay.currentLedge !== null || overlay.climbingWidget !== null)) {
                 overlay.currentLedge = null;
                 overlay.targetLedge = null;
+                overlay.climbingWidget = null;
+                if (overlay.behaviorState === "climb") overlay.behaviorState = "idle";
                 overlay.onGround = false;
             }
             overlay.emitSnapshot();
@@ -1093,11 +1221,32 @@ PanelWindow {
                 }
             }
 
-            // 3a. Wall-climbing state
+            // 3a. Wall-climbing & top-widget side-climbing state (cat-only: strictly climb -> jump)
             if (overlay.behaviorState === "climb") {
                 const climbSpeed = 96.0;
-                overlay.petX = overlay.climbSide < 0 ? overlay.minX : overlay.maxX;
-                overlay.facingLeft = overlay.climbSide < 0;
+                if (overlay.climbingWidget !== null) {
+                    let stillWidget = null;
+                    const ledges = overlay.activeLedges;
+                    for (let i = 0; i < ledges.length; i++) {
+                        if (ledges[i].id === overlay.climbingWidget.id && ledges[i].climbOnly) {
+                            stillWidget = ledges[i];
+                            break;
+                        }
+                    }
+                    if (!stillWidget) {
+                        overlay.climbingWidget = null;
+                        overlay.behaviorState = "idle";
+                        overlay.onGround = false;
+                        return;
+                    }
+                    overlay.climbingWidget = stillWidget;
+                    overlay.petX = stillWidget.gripX;
+                    overlay.facingLeft = stillWidget.gripFacingLeft;
+                    overlay.climbTargetY = stillWidget.gripTopY;
+                } else {
+                    overlay.petX = overlay.climbSide < 0 ? overlay.minX : overlay.maxX;
+                    overlay.facingLeft = overlay.climbSide < 0;
+                }
 
                 if (overlay.petY > overlay.climbTargetY + 4) {
                     overlay.petY = Math.max(overlay.minY, overlay.petY - climbSpeed * dt);
@@ -1116,6 +1265,8 @@ PanelWindow {
                     overlay.currentLedge = null;
                     overlay.vy = -260;
                     overlay.onGround = false;
+                    overlay.isJumping = true;
+                    overlay.isClimbJump = false;
                 }
             }
 
@@ -1128,7 +1279,7 @@ PanelWindow {
 
                 if (overlay.petX < overlay.minX) {
                     overlay.petX = overlay.minX;
-                    if (overlay.climbEdges && overlay.petY < overlay.floorY - 70 && Math.abs(overlay.vx) < 260 && Math.random() < 0.35) {
+                    if (overlay.effectiveClimbEdges && overlay.petY < overlay.floorY - 70 && Math.abs(overlay.vx) < 260 && Math.random() < 0.35) {
                         overlay.startWallClimb(-1);
                         return;
                     }
@@ -1136,7 +1287,7 @@ PanelWindow {
                     overlay.facingLeft = false;
                 } else if (overlay.petX > overlay.maxX) {
                     overlay.petX = overlay.maxX;
-                    if (overlay.climbEdges && overlay.petY < overlay.floorY - 70 && Math.abs(overlay.vx) < 260 && Math.random() < 0.35) {
+                    if (overlay.effectiveClimbEdges && overlay.petY < overlay.floorY - 70 && Math.abs(overlay.vx) < 260 && Math.random() < 0.35) {
                         overlay.startWallClimb(1);
                         return;
                     }
@@ -1149,17 +1300,28 @@ PanelWindow {
                     overlay.vy = Math.abs(overlay.vy) * 0.4;
                 }
 
-                if (overlay.vy > 0 && overlay.jumpWidgets && !overlay.treatActive) {
+                if (overlay.vy > 0 && overlay.effectiveJumpWidgets && !overlay.treatActive) {
                     const petCenterX = overlay.petX + overlay.petW * 0.5;
                     const ledges = overlay.activeLedges;
                     for (let i = 0; i < ledges.length; i++) {
                         const lg = ledges[i];
-                        if (petCenterX >= lg.x + 8 && petCenterX <= lg.x + lg.w - 8) {
+                        if (lg.climbOnly) {
+                            if (lg.id === overlay.lastClimbedWidgetId) continue;
+                            if (Math.abs(overlay.petX - lg.gripX) <= overlay.petW * 0.65
+                                && overlay.petY >= lg.gripTopY - 8
+                                && overlay.petY <= lg.gripBottomY + 24) {
+                                overlay.startWidgetClimb(lg);
+                                return;
+                            }
+                        } else if (petCenterX >= lg.x + 8 && petCenterX <= lg.x + lg.w - 8) {
                             if (prevY <= lg.standY + 18 && overlay.petY >= lg.standY) {
                                 overlay.petY = lg.standY;
                                 overlay.vy = 0;
                                 overlay.vx *= 0.45;
                                 overlay.onGround = true;
+                                overlay.isJumping = false;
+                                overlay.isClimbJump = false;
+                                overlay.lastClimbedWidgetId = "";
                                 overlay.currentLedge = lg;
                                 overlay.behaviorState = "sit";
                                 overlay.stateTimeLeft = 3.0 + Math.random() * 4.0;
@@ -1174,12 +1336,17 @@ PanelWindow {
                 if (overlay.petY >= overlay.floorY) {
                     overlay.petY = overlay.floorY;
                     overlay.currentLedge = null;
+                    overlay.lastClimbedWidgetId = "";
                     if (Math.abs(overlay.vy) > 220) {
                         overlay.vy = -overlay.vy * 0.34;
                         overlay.vx *= 0.72;
+                        overlay.isClimbJump = false;
+                        overlay.isJumping = true;
                     } else {
                         overlay.vy = 0;
                         overlay.onGround = true;
+                        overlay.isJumping = false;
+                        overlay.isClimbJump = false;
                     }
                 }
                 return;
@@ -1251,6 +1418,8 @@ PanelWindow {
                     overlay.stateTimeLeft = 1.6;
                     overlay.vy = -210;
                     overlay.onGround = false;
+                    overlay.isJumping = true;
+                    overlay.isClimbJump = false;
                     overlay.spawnParticle("heart", overlay.petW * 0.5, overlay.petH * 0.15);
                     overlay.emitSnapshot();
                 }
@@ -1274,7 +1443,7 @@ PanelWindow {
                 } else {
                     if (overlay.petX <= overlay.minX + 4) {
                         overlay.petX = overlay.minX + 4;
-                        if (overlay.climbEdges && !overlay.stayPut && Math.random() < 0.45) {
+                        if (overlay.effectiveClimbEdges && !overlay.stayPut && Math.random() < 0.45) {
                             overlay.startWallClimb(-1);
                             return;
                         }
@@ -1282,7 +1451,7 @@ PanelWindow {
                         overlay.facingLeft = false;
                     } else if (overlay.petX >= overlay.maxX - 4) {
                         overlay.petX = overlay.maxX - 4;
-                        if (overlay.climbEdges && !overlay.stayPut && Math.random() < 0.45) {
+                        if (overlay.effectiveClimbEdges && !overlay.stayPut && Math.random() < 0.45) {
                             overlay.startWallClimb(1);
                             return;
                         }

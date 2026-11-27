@@ -47,6 +47,7 @@ Rectangle {
     signal closeRequested()
 
     readonly property color accent: accentColor
+    readonly property bool canClimb: (pack && pack.canClimb !== undefined) ? (pack.canClimb === true) : ((pack && pack.id) !== "dog")
 
     function isPackActiveElsewhere(packId) {
         if (!activePackIds || packId === (pack.id || "")) return false;
@@ -428,6 +429,7 @@ Rectangle {
             }
 
             MenuButton {
+                visible: menu.canClimb
                 labelText: "Jump to Widget"
                 onTriggered: {
                     menu.climbRequested();
@@ -436,6 +438,7 @@ Rectangle {
             }
 
             MenuButton {
+                Layout.columnSpan: menu.canClimb ? 1 : 2
                 labelText: "Customize..."
                 active: true
                 onTriggered: {
@@ -645,6 +648,7 @@ Rectangle {
         }
 
         RowLayout {
+            visible: menu.canClimb
             Layout.fillWidth: true
             spacing: 6
 

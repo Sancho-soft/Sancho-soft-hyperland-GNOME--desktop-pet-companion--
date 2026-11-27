@@ -7,6 +7,7 @@
   "frameHeight": 32,
   "defaultScale": 3,
   "walkSpeed": 115,
+  "canClimb": false,
   "treat": "bone",
   "treatLabel": "Crunchy Bone",
   "accentColor": "#e89e48",
@@ -27,7 +28,8 @@
     "happy": { "row": 4, "frames": 4, "fps": 9 },
     "eat":   { "row": 5, "frames": 4, "fps": 7 },
     "drag":  { "row": 6, "frames": 4, "fps": 8 },
-    "climb": { "row": 7, "frames": 4, "fps": 8 }
+    "jump":  { "row": 7, "frames": 4, "fps": 9 },
+    "fall":  { "row": 8, "frames": 4, "fps": 8 }
   },
   "phrases": {
     "pet": ["arf!", "*tail wagging*", "good pup!", "boop!"],
@@ -35,8 +37,6 @@
     "sleep": ["zzz...", "*tiny snore*", "dreaming of bones~"],
     "wake": ["*shake shake*", "arf! let's play!", "zoomies time!"],
     "drag": ["bork?!", "air swimming!", "whoaaa!"],
-    "climb": ["spider pup!", "up up up!", "arf! look at me!"],
-    "ledge": ["king of the desk!", "bork from above!", "cozy spot!"],
     "hungry": ["woof... snacks?", "*puppy eyes*"]
   }
 }

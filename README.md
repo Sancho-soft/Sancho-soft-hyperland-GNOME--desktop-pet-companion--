@@ -7,13 +7,13 @@ Your pet lives on the desktop layer behind open applications with an exact click
 ## Features
 
 - **Desktop-First Layer**: Defaults to `WlrLayer.Bottom` on Hyprland (and `WindowStaysOnBottomHint` on GNOME) so your pet chills behind open apps, with a 1-click toggle to **Above Apps**.
-- **12 Bundled Pixel-Art Breeds & Coat Colors** (32x32 per frame, 8 animations: `idle`, `walk`, `sit`, `sleep`, `happy`, `eat`, `drag`, `climb`):
+- **12 Bundled Pixel-Art Breeds & Coat Colors** (32x32 per frame; `idle`, `walk`, `sit`, `sleep`, `happy`, `eat`, `drag`, `jump`, `fall`, plus cat-only `climb`):
   - **Cat**: Ginger Tabby, Tuxedo, Calico, Siamese, Russian Blue, Snow White
   - **Dog**: Shiba Inu, Siberian Husky, Black & Tan, Golden Retriever, Dalmatian, Tricolor Corgi
   - Max 1 pet per species on the desktop; switch breeds/species anytime or drop custom sprite packs into `~/.config/hyprpet/pets/`.
-- **Desktop Clock, Widget Jumping & Wall Climbing**:
+- **Desktop Clock, Widget Jumping & Wall Climbing (Cats)**:
   - Auto-detects Hyprland layer-shell desktop widgets, Caelestia's built-in **Desktop Clock** (`~/.config/caelestia/shell.json`), open windows (in Above Apps mode), and reserved bar margins.
-  - Smart pathfinding: walks over and hops directly onto low widgets like your Desktop Clock, or walks to the screen edge, climbs paw-over-paw up the wall, and leaps onto high widgets.
+  - Smart pathfinding for cats: walks over and hops directly onto low widgets like your Desktop Clock, or walks to the screen edge, climbs paw-over-paw up the wall, and leaps onto high widgets. Dogs stay grounded with zoomies and playful hops.
 - **Pet Customization App**:
   - Search **`Pet Customization`** in your desktop launcher to open the full customization dashboard — complete with an in-app search bar, live animated preview, breed/color swatches, custom naming, size scale (`2x`-`5x`), desktop/widget/climbing toggles, and live care buttons.
 - **Hyprland & GNOME Compatibility**:

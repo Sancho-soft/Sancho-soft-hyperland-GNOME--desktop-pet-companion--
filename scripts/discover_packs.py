@@ -36,6 +36,7 @@ def load_pack(manifest_path: Path, is_custom: bool):
     data["frameHeight"] = int(data.get("frameHeight", 32))
     data["defaultScale"] = float(data.get("defaultScale", 3))
     data["walkSpeed"] = float(data.get("walkSpeed", 100))
+    data["canClimb"] = bool(data.get("canClimb", pack_id != "dog"))
     data["treat"] = str(data.get("treat", "fish"))
     data["treatLabel"] = str(data.get("treatLabel", "Treat"))
     data["accentColor"] = str(data.get("accentColor", "#f2994a"))
@@ -90,14 +91,17 @@ def load_pack(manifest_path: Path, is_custom: bool):
         "happy": {"row": 4, "frames": 4, "fps": 8},
         "eat":   {"row": 5, "frames": 4, "fps": 6},
         "drag":  {"row": 6, "frames": 4, "fps": 8},
-        "climb": {"row": 7, "frames": 4, "fps": 7},
     }
+    if data["canClimb"]:
+        default_anims["climb"] = {"row": 7, "frames": 4, "fps": 7}
     anims = data.get("animations")
     if not isinstance(anims, dict):
         anims = {}
     for k, v in default_anims.items():
         if k not in anims:
             anims[k] = v
+    if not data["canClimb"]:
+        anims.pop("climb", None)
     data["animations"] = anims
     return data
 

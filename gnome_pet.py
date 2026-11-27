@@ -136,6 +136,7 @@ class GnomePetWindow(QWidget):
         self.vx = 0.0
         self.vy = 0.0
         self.on_ground = False
+        self.is_jumping = False
 
         # Drag state
         self.dragging = False
@@ -186,6 +187,25 @@ class GnomePetWindow(QWidget):
             if p["id"] == self.pack_id:
                 return p
         return self.manager.packs[0] if self.manager.packs else {}
+
+    def can_climb(self) -> bool:
+        pack = self.current_pack()
+        return bool(pack.get("canClimb", self.pack_id != "dog"))
+
+    def resolve_anim_spec(self, anim_name: str) -> dict:
+        anims = self.current_pack().get("animations", {})
+        if anim_name in anims:
+            return anims[anim_name]
+        if anim_name == "jump" and "happy" in anims:
+            return anims["happy"]
+        if anim_name == "fall":
+            if "jump" in anims:
+                return anims["jump"]
+            if "drag" in anims:
+                return anims["drag"]
+        if anim_name == "climb" and "walk" in anims:
+            return anims["walk"]
+        return anims.get("idle") or {"row": 0, "frames": 4, "fps": 4}
 
     def current_breed(self) -> dict:
         pack = self.current_pack()
@@ -261,6 +281,9 @@ class GnomePetWindow(QWidget):
         if changed_sprite:
             self._reload_sprite()
             self._resize_to_sprite()
+            if not self.can_climb() and self.state == "climb":
+                self.state = "idle"
+                self.on_ground = False
         self.update()
 
     def say(self, text: str, seconds: float = 2.2):
@@ -281,6 +304,7 @@ class GnomePetWindow(QWidget):
         if self.on_ground:
             self.vy = -240.0
             self.on_ground = False
+            self.is_jumping = True
         self.say(self.pick_phrase("pet"))
         self.state_dirty.emit()
 
@@ -312,11 +336,12 @@ class GnomePetWindow(QWidget):
         if self.on_ground:
             self.vy = -280.0
             self.on_ground = False
+            self.is_jumping = True
         self.say("zoomies!")
         self.state_dirty.emit()
 
     def start_climb(self):
-        if not self.climb_edges:
+        if not self.can_climb() or not self.climb_edges:
             self.start_zoomies()
             return
         geo = self.screen_rect()
@@ -326,6 +351,7 @@ class GnomePetWindow(QWidget):
         self.facing_left = self.climb_side < 0
         self.state = "climb"
         self.on_ground = False
+        self.is_jumping = False
         self.climb_target_y = geo.top() + geo.height() * (0.2 + random.random() * 0.35)
         self.state_time = 7.0
         self.say(self.pick_phrase("climb"))
@@ -379,13 +405,22 @@ class GnomePetWindow(QWidget):
         floor_y = float(geo.bottom() - self.height())
 
         # Animation frame advance
-        anim_name = "drag" if (self.dragging or (not self.on_ground and self.state != "climb" and abs(self.vy) > 160)) else self.state
+        if self.dragging:
+            anim_name = "drag"
+        elif self.state == "climb":
+            anim_name = "climb"
+        elif not self.on_ground:
+            if (self.is_jumping and self.vy <= 140.0) or self.vy < -40.0:
+                anim_name = "jump"
+            else:
+                anim_name = "fall"
+        else:
+            anim_name = self.state
         if anim_name != self.current_anim:
             self.current_anim = anim_name
             self.anim_frame = 0
             self.anim_accum = 0.0
-        anims = self.current_pack().get("animations", {})
-        spec = anims.get(anim_name) or anims.get("idle") or {"row": 0, "frames": 4, "fps": 4}
+        spec = self.resolve_anim_spec(anim_name)
         fps = max(1.0, float(spec.get("fps", 4)))
         frames = max(1, int(spec.get("frames", 4)))
         self.anim_accum += dt
@@ -402,6 +437,10 @@ class GnomePetWindow(QWidget):
             return
 
         if self.state == "climb":
+            if not self.can_climb():
+                self.state = "idle"
+                self.on_ground = False
+                return
             self.pet_x = min_x if self.climb_side < 0 else max_x
             self.facing_left = self.climb_side < 0
             if self.pet_y > self.climb_target_y + 4:
@@ -412,6 +451,7 @@ class GnomePetWindow(QWidget):
                 self.facing_left = self.vx < 0
                 self.state = "idle"
                 self.on_ground = False
+                self.is_jumping = True
             self.move(int(self.pet_x), int(self.pet_y))
             return
 
@@ -420,6 +460,7 @@ class GnomePetWindow(QWidget):
             if self.on_ground and random.random() < 0.04:
                 self.vy = -250.0
                 self.on_ground = False
+                self.is_jumping = True
 
         if not self.on_ground:
             self.vy += 1480.0 * dt
@@ -438,9 +479,11 @@ class GnomePetWindow(QWidget):
                 if abs(self.vy) > 220:
                     self.vy = -self.vy * 0.34
                     self.vx *= 0.72
+                    self.is_jumping = True
                 else:
                     self.vy = 0.0
                     self.on_ground = True
+                    self.is_jumping = False
             self.move(int(self.pet_x), int(self.pet_y))
             return
 
@@ -451,20 +494,22 @@ class GnomePetWindow(QWidget):
             self.facing_left = self.walk_dir < 0
             if self.pet_x <= min_x + 4:
                 self.pet_x = min_x + 4
-                if self.climb_edges and not self.stay_put and random.random() < 0.4:
+                if self.can_climb() and self.climb_edges and not self.stay_put and random.random() < 0.4:
                     self.climb_side = -1
                     self.state = "climb"
                     self.on_ground = False
+                    self.is_jumping = False
                     self.climb_target_y = geo.top() + geo.height() * 0.3
                     return
                 self.walk_dir = 1
                 self.facing_left = False
             elif self.pet_x >= max_x - 4:
                 self.pet_x = max_x - 4
-                if self.climb_edges and not self.stay_put and random.random() < 0.4:
+                if self.can_climb() and self.climb_edges and not self.stay_put and random.random() < 0.4:
                     self.climb_side = 1
                     self.state = "climb"
                     self.on_ground = False
+                    self.is_jumping = False
                     self.climb_target_y = geo.top() + geo.height() * 0.3
                     return
                 self.walk_dir = -1
@@ -502,13 +547,12 @@ class GnomePetWindow(QWidget):
         pack = self.current_pack()
         fw = int(pack.get("frameWidth", 32))
         fh = int(pack.get("frameHeight", 32))
-        anims = pack.get("animations", {})
-        spec = anims.get(self.current_anim) or anims.get("idle") or {"row": 0}
+        spec = self.resolve_anim_spec(self.current_anim)
         row = int(spec.get("row", 0))
         src = QRect(self.anim_frame * fw, row * fh, fw, fh)
         frame = self.sheet.copy(src)
         if self.facing_left:
-            frame = frame.transformed(frame.trueMatrix(frame.toImage().mirrored(True, False), 0, 0) if False else None) if False else QPixmap.fromImage(frame.toImage().mirrored(True, False))
+            frame = QPixmap.fromImage(frame.toImage().mirrored(True, False))
 
         dx = (self.width() - self.pet_w) // 2
         dy = self.speech_pad
@@ -535,6 +579,7 @@ class GnomePetWindow(QWidget):
         gp = event.globalPosition().toPoint()
         if not self.dragging and math.hypot(gp.x() - self.press_global.x(), gp.y() - self.press_global.y()) >= 7:
             self.dragging = True
+            self.is_jumping = False
             self.state = "drag"
             self.on_ground = False
             self.say(self.pick_phrase("drag"), 1.6)
@@ -562,6 +607,7 @@ class GnomePetWindow(QWidget):
         if was_drag:
             self.vx = self.drag_vx
             self.vy = self.drag_vy
+            self.is_jumping = False
             self.state = "idle"
             self.state_time = 1.6
         else:
@@ -588,7 +634,8 @@ class GnomePetWindow(QWidget):
         menu.addAction("Feed Treat", self.feed_pet)
         menu.addAction("Wake Up" if self.state == "sleep" else "Nap", self.toggle_sleep)
         menu.addAction("Zoomies", self.start_zoomies)
-        menu.addAction("Climb Edge", self.start_climb)
+        if self.can_climb():
+            menu.addAction("Climb Edge", self.start_climb)
         menu.addSeparator()
 
         menu.addAction("Rename...", self._prompt_rename)
@@ -639,6 +686,9 @@ class GnomePetWindow(QWidget):
         self.breed_id = ""
         self._reload_sprite()
         self._resize_to_sprite()
+        if not self.can_climb() and self.state == "climb":
+            self.state = "idle"
+            self.on_ground = False
         self.say(f"hi! I'm {self.display_name()}!")
         self.state_dirty.emit()
 

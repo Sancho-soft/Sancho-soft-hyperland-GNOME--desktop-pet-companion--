@@ -63,6 +63,7 @@ ShellRoot {
             spriteUrl: "file://" + Quickshell.shellPath("pets/cat/spritesheet.png"),
             frameWidth: 32,
             frameHeight: 32,
+            canClimb: true,
             accentColor: "#f2994a",
             defaultBreed: "ginger",
             breeds: [],
@@ -74,9 +75,35 @@ ShellRoot {
                 happy: { row: 4, frames: 4, fps: 8 },
                 eat:   { row: 5, frames: 4, fps: 6 },
                 drag:  { row: 6, frames: 4, fps: 8 },
-                climb: { row: 7, frames: 4, fps: 7 }
+                climb: { row: 7, frames: 4, fps: 7 },
+                jump:  { row: 8, frames: 4, fps: 8 },
+                fall:  { row: 9, frames: 4, fps: 8 }
             }
         });
+    }
+
+    readonly property bool currentCanClimb: (currentPack && currentPack.canClimb !== undefined)
+        ? (currentPack.canClimb === true)
+        : ((currentPack && currentPack.id) !== "dog")
+
+    readonly property var previewAnimList: {
+        const order = currentCanClimb
+            ? ["idle", "walk", "sit", "sleep", "happy", "eat", "jump", "fall", "climb", "drag"]
+            : ["idle", "walk", "sit", "sleep", "happy", "eat", "jump", "fall", "drag"];
+        const anims = (currentPack && currentPack.animations) ? currentPack.animations : {};
+        const out = [];
+        for (let i = 0; i < order.length; i++) {
+            if (anims[order[i]] !== undefined || order[i] === "idle") {
+                out.push(order[i]);
+            }
+        }
+        return out;
+    }
+
+    onCurrentCanClimbChanged: {
+        if (!currentCanClimb && previewAnim === "climb") {
+            previewAnim = "idle";
+        }
     }
 
     readonly property var currentBreed: {
@@ -556,7 +583,7 @@ ShellRoot {
 
                     // Live Animated Preview Banner
                     Rectangle {
-                        visible: appRoot.matchesSearch("preview animation sprite mood idle walk sit sleep climb cat dog breed color " + appRoot.displayName + " " + appRoot.currentBreed.name)
+                        visible: appRoot.matchesSearch("preview animation sprite mood idle walk sit sleep happy eat jump fall drag climb cat dog breed color " + appRoot.displayName + " " + appRoot.currentBreed.name)
                         Layout.fillWidth: true
                         implicitHeight: previewRow.implicitHeight + 24
                         radius: 14
@@ -619,7 +646,9 @@ ShellRoot {
                                 }
 
                                 Text {
-                                    text: "Widgets: " + appRoot.widgetSummary
+                                    text: appRoot.currentCanClimb
+                                        ? ("Widgets: " + appRoot.widgetSummary)
+                                        : "Grounded companion (zoomies & playful hops; climbing is cat-only)"
                                     color: "#9399b2"
                                     font.pixelSize: 10
                                     elide: Text.ElideRight
@@ -630,7 +659,7 @@ ShellRoot {
                                     Layout.fillWidth: true
                                     spacing: 5
                                     Repeater {
-                                        model: ["idle", "walk", "sit", "sleep", "happy", "eat", "climb"]
+                                        model: appRoot.previewAnimList
                                         delegate: PillButton {
                                             id: animChip
                                             required property string modelData
@@ -872,8 +901,10 @@ ShellRoot {
                     // 3. Desktop Layer, Widgets & Climbing
                     SectionCard {
                         visible: appRoot.matchesSearch("desktop layer behind apps above windows climb wall edges jump clock widgets roam stay put physics behavior")
-                        title: "Desktop Layer, Widgets & Climbing"
-                        subtitle: "Control how your pet interacts with your clock, desktop widgets, screen edges, and open apps."
+                        title: appRoot.currentCanClimb ? "Desktop Layer, Widgets & Climbing" : "Desktop Layer & Roaming"
+                        subtitle: appRoot.currentCanClimb
+                            ? "Control how your pet interacts with your clock, desktop widgets, screen edges, and open apps."
+                            : "Control desktop layering and roaming. Wall climbing and high widget perching are cat-only."
 
                         ToggleRow {
                             title: "Stay on Desktop Only (Behind Open Apps)"
@@ -886,6 +917,7 @@ ShellRoot {
                         }
 
                         ToggleRow {
+                            visible: appRoot.currentCanClimb
                             title: "Jump & Perch on Desktop Clock and Widgets"
                             description: "Widgets: " + appRoot.widgetSummary + ". Your pet walks over, climbs edges if needed, and hops onto them."
                             checked: appRoot.currentPet.jumpWidgets !== false
@@ -896,8 +928,9 @@ ShellRoot {
                         }
 
                         ToggleRow {
+                            visible: appRoot.currentCanClimb
                             title: "Climb Screen Edges"
-                            description: "Lets your pet climb paw-over-paw up the left and right edges of your desktop and leap onto high widgets."
+                            description: "Lets your cat climb paw-over-paw up the left and right edges of your desktop and leap onto high widgets."
                             checked: appRoot.currentPet.climbEdges !== false
                             onToggled: appRoot.updateCurrentPet(
                                 { climbEdges: !(appRoot.currentPet.climbEdges !== false) },
@@ -967,6 +1000,7 @@ ShellRoot {
                                 onClicked: appRoot.triggerLiveAction("zoomies", "Zoomies activated")
                             }
                             PillButton {
+                                visible: appRoot.currentCanClimb
                                 label: "Jump to Widget"
                                 active: true
                                 onClicked: appRoot.triggerLiveAction("climb", "Heading to a widget")

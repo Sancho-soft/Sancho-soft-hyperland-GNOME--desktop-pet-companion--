@@ -31,6 +31,7 @@ ShellRoot {
             frameHeight: 32,
             defaultScale: 3,
             walkSpeed: 95,
+            canClimb: true,
             treat: "fish",
             treatLabel: "Fish Treat",
             accentColor: "#f2994a",
@@ -44,7 +45,9 @@ ShellRoot {
                 happy: { row: 4, frames: 4, fps: 8 },
                 eat:   { row: 5, frames: 4, fps: 6 },
                 drag:  { row: 6, frames: 4, fps: 8 },
-                climb: { row: 7, frames: 4, fps: 7 }
+                climb: { row: 7, frames: 4, fps: 7 },
+                jump:  { row: 8, frames: 4, fps: 8 },
+                fall:  { row: 9, frames: 4, fps: 8 }
             },
             phrases: {
                 pet: ["purrr~", "nyaa~", "*kneads paws*"],
@@ -67,6 +70,7 @@ ShellRoot {
             frameHeight: 32,
             defaultScale: 3,
             walkSpeed: 115,
+            canClimb: false,
             treat: "bone",
             treatLabel: "Crunchy Bone",
             accentColor: "#e89e48",
@@ -80,7 +84,8 @@ ShellRoot {
                 happy: { row: 4, frames: 4, fps: 9 },
                 eat:   { row: 5, frames: 4, fps: 7 },
                 drag:  { row: 6, frames: 4, fps: 8 },
-                climb: { row: 7, frames: 4, fps: 8 }
+                jump:  { row: 7, frames: 4, fps: 9 },
+                fall:  { row: 8, frames: 4, fps: 8 }
             },
             phrases: {
                 pet: ["arf!", "*tail wagging*", "good pup!"],
@@ -88,8 +93,6 @@ ShellRoot {
                 sleep: ["zzz...", "*tiny snore*"],
                 wake: ["arf! let's play!", "zoomies time!"],
                 drag: ["bork?!", "air swimming!"],
-                climb: ["spider pup!", "up up up!"],
-                ledge: ["king of the desk!", "cozy spot!"],
                 hungry: ["woof... snacks?"]
             }
         }

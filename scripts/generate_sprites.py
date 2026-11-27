@@ -6,15 +6,28 @@ Generate crisp 32x32 pixel-art sprite sheets for HyprPet's bundled cat & dog bre
   - pets/cat/spritesheet.png (default ginger) & pets/dog/spritesheet.png (default shiba)
   - assets/{heart,zzz,sparkle,fish,bone,icon}.png
 
-Sprite sheet layout: 4 columns x 8 rows (128x256 px), 32x32 per frame:
-  Row 0: idle   (4 frames)
-  Row 1: walk   (4 frames)
-  Row 2: sit    (4 frames)
-  Row 3: sleep  (4 frames)
-  Row 4: happy  (4 frames)
-  Row 5: eat    (4 frames)
-  Row 6: drag   (4 frames)
-  Row 7: climb  (4 frames)
+Sprite sheet layout (32x32 per frame, 4 columns):
+  Cat (4x10, 128x320 px):
+    Row 0: idle   (4 frames)
+    Row 1: walk   (4 frames)
+    Row 2: sit    (4 frames)
+    Row 3: sleep  (4 frames)
+    Row 4: happy  (4 frames)
+    Row 5: eat    (4 frames)
+    Row 6: drag   (4 frames)
+    Row 7: climb  (4 frames)
+    Row 8: jump   (4 frames)
+    Row 9: fall   (4 frames)
+  Dog (4x9, 128x288 px — dogs stay grounded, no climb):
+    Row 0: idle   (4 frames)
+    Row 1: walk   (4 frames)
+    Row 2: sit    (4 frames)
+    Row 3: sleep  (4 frames)
+    Row 4: happy  (4 frames)
+    Row 5: eat    (4 frames)
+    Row 6: drag   (4 frames)
+    Row 7: jump   (4 frames)
+    Row 8: fall   (4 frames)
 """
 
 from pathlib import Path
@@ -542,6 +555,51 @@ def draw_cat_frame(anim: str, f: int, pal: dict) -> Image.Image:
         draw_cat_head(c, 19, 10 + step, pal, expr="normal")
         c.add_outline()
 
+    elif anim == "jump":
+        lift = [1, -2, -3, -1][f]
+        tail_y = [22, 19, 17, 18][f]
+        c.line(10, 21 + lift, 4, tail_y, tail_col)
+        c.line(10, 20 + lift, 4, tail_y - 1, tail_col)
+        c.p(3, tail_y - 1, pal["tail_tip"])
+        bp = [(8, 24), (6, 22), (7, 21), (8, 23)][f]
+        c.rect(bp[0], bp[1], 4, 3, pal["main"])
+        c.rect(bp[0], bp[1] + 1, 2, 2, pal["paw"])
+        c.ellipse(15, 20 + lift, 6.2, 4.0, pal["main"])
+        c.rect(11, 16 + lift, 5, 2, pal["hi"])
+        paint_cat_body_marks(c, 14, 20 + lift, pal)
+        c.ellipse(16, 22 + lift, 4.0, 2.0, belly_col)
+        fp = [(20, 21), (22, 18), (23, 17), (22, 20)][f]
+        c.rect(fp[0], fp[1], 4, 3, pal["main"])
+        c.rect(fp[0] + 2, fp[1], 2, 3, pal["paw"])
+        c.rect(17, 17 + lift, 5, 2, pal["collar"])
+        c.p(21, 18 + lift, pal["bell"])
+        hx = [20, 21, 21, 21][f]
+        draw_cat_head(c, hx, 13 + lift, pal, expr=("happy" if f in (1, 2) else "normal"), ear_twitch=(f == 2))
+        c.add_outline()
+
+    elif anim == "fall":
+        bob = [0, 1, 0, -1][f]
+        wig = [0, 1, 0, -1][f]
+        c.line(9, 19 + bob, 5 + wig, 12 + bob, tail_col)
+        c.line(10, 19 + bob, 6 + wig, 12 + bob, tail_col)
+        c.p(5 + wig, 11 + bob, pal["tail_tip"])
+        c.rect(11 + wig, 22 + bob, 3, 5, pal["dark"])
+        c.rect(11 + wig, 25 + bob, 3, 2, pal["cream_s"])
+        c.rect(18 - wig, 22 + bob, 3, 5, pal["dark"])
+        c.rect(18 - wig, 25 + bob, 3, 2, pal["cream_s"])
+        c.ellipse(14.5, 19 + bob, 6.2, 4.1, pal["main"])
+        c.rect(11, 15 + bob, 5, 2, pal["hi"])
+        paint_cat_body_marks(c, 14, 19 + bob, pal)
+        c.ellipse(15.5, 21 + bob, 4.0, 2.0, belly_col)
+        c.rect(9 - wig, 22 + bob, 3, 6, pal["main"])
+        c.rect(9 - wig, 26 + bob, 3, 2, pal["paw"])
+        c.rect(19 + wig, 22 + bob, 3, 6, pal["main"])
+        c.rect(19 + wig, 26 + bob, 3, 2, pal["paw"])
+        c.rect(17, 16 + bob, 5, 2, pal["collar"])
+        c.p(21, 17 + bob, pal["bell"])
+        draw_cat_head(c, 21, 13 + bob, pal, expr="normal", ear_twitch=(f in (1, 3)))
+        c.add_outline()
+
     return c.img
 
 
@@ -756,28 +814,56 @@ def draw_dog_frame(anim: str, f: int, pal: dict) -> Image.Image:
         draw_dog_head(c, 16, 10, pal, expr="surprised")
         c.add_outline()
 
-    elif anim == "climb":
-        step = [0, -1, 0, 1][f]
-        paw_a = [-2, 0, 2, 0][f]
-        paw_b = [2, 0, -2, 0][f]
-        c.ellipse(12, 23 + step, 2.7, 2.7, pal["main"])
-        c.ellipse(12, 23 + step, 1.3, 1.3, pal["cream"])
-        c.ellipse(18, 20 + step, 5.0, 5.8, pal["main"])
-        c.ellipse(20, 20 + step, 2.7, 4.2, pal["cream"])
-        c.rect(23, 14 + paw_a, 4, 3, pal["main"])
-        c.rect(25, 14 + paw_a, 2, 3, pal["cream"])
-        c.rect(23, 22 + paw_b, 4, 3, pal["main"])
-        c.rect(25, 22 + paw_b, 2, 3, pal["cream"])
-        c.rect(16, 14 + step, 6, 2, pal["collar"])
-        c.p(21, 16 + step, pal["tag"])
-        draw_dog_head(c, 18, 10 + step, pal, expr=("happy" if f in (1, 3) else "normal"))
+    elif anim == "jump":
+        lift = [1, -2, -3, -1][f]
+        wag = [-1, 1, -1, 1][f]
+        c.ellipse(7 + wag, 17 + lift, 2.8, 2.8, pal["main"])
+        c.ellipse(7.5 + wag, 17.5 + lift, 1.4, 1.4, pal["cream"])
+        bp = [(8, 24), (7, 22), (7, 21), (8, 23)][f]
+        c.rect(bp[0], bp[1], 4, 3, pal["main"])
+        c.rect(bp[0], bp[1] + 1, 2, 2, pal["cream"])
+        c.ellipse(15, 20 + lift, 6.4, 4.2, pal["main"])
+        c.rect(10, 16 + lift, 7, 2, pal["hi"])
+        paint_dog_body_marks(c, 14, 20 + lift, pal)
+        c.ellipse(16.5, 22 + lift, 4.4, 2.2, pal["cream"])
+        fp = [(20, 21), (22, 18), (22, 17), (21, 20)][f]
+        c.rect(fp[0], fp[1], 4, 3, pal["main"])
+        c.rect(fp[0] + 2, fp[1], 2, 3, pal["cream"])
+        c.rect(16, 17 + lift, 6, 2, pal["collar"])
+        c.p(21, 19 + lift, pal["tag"])
+        draw_dog_head(c, 20, 13 + lift, pal, expr=("happy" if f in (1, 2) else "normal"), ear_twitch=(f == 2))
+        c.add_outline()
+
+    elif anim == "fall":
+        bob = [0, 1, 0, -1][f]
+        wig = [0, 1, 0, -1][f]
+        c.ellipse(7 + wig, 15 + bob, 2.8, 2.6, pal["main"])
+        c.ellipse(7.5 + wig, 15.5 + bob, 1.4, 1.4, pal["cream"])
+        c.rect(11 + wig, 22 + bob, 3, 5, pal["dark"])
+        c.rect(11 + wig, 25 + bob, 3, 2, pal["cream_s"])
+        c.rect(18 - wig, 22 + bob, 3, 5, pal["dark"])
+        c.rect(18 - wig, 25 + bob, 3, 2, pal["cream_s"])
+        c.ellipse(14.5, 19 + bob, 6.4, 4.2, pal["main"])
+        c.rect(10, 15 + bob, 7, 2, pal["hi"])
+        paint_dog_body_marks(c, 14, 19 + bob, pal)
+        c.ellipse(16, 21 + bob, 4.4, 2.2, pal["cream"])
+        c.rect(9 - wig, 22 + bob, 3, 6, pal["main"])
+        c.rect(9 - wig, 26 + bob, 3, 2, pal["cream"])
+        c.rect(19 + wig, 22 + bob, 3, 6, pal["main"])
+        c.rect(19 + wig, 26 + bob, 3, 2, pal["cream"])
+        c.rect(16, 16 + bob, 6, 2, pal["collar"])
+        c.p(21, 18 + bob, pal["tag"])
+        draw_dog_head(c, 20, 13 + bob, pal, expr="normal", ear_twitch=(f in (1, 3)))
         c.add_outline()
 
     return c.img
 
 
-def build_spritesheet(draw_fn, pal: dict, out_path: Path):
-    anims = ["idle", "walk", "sit", "sleep", "happy", "eat", "drag", "climb"]
+CAT_ANIMS = ["idle", "walk", "sit", "sleep", "happy", "eat", "drag", "climb", "jump", "fall"]
+DOG_ANIMS = ["idle", "walk", "sit", "sleep", "happy", "eat", "drag", "jump", "fall"]
+
+
+def build_spritesheet(draw_fn, pal: dict, out_path: Path, anims: list):
     sheet = Image.new("RGBA", (32 * 4, 32 * len(anims)), T)
     for row, anim in enumerate(anims):
         for col in range(4):
@@ -932,12 +1018,12 @@ def draw_assets(assets_dir: Path):
 
 def main():
     for breed_id, pal in CAT_BREEDS.items():
-        build_spritesheet(draw_cat_frame, pal, ROOT / "pets" / "cat" / "variants" / f"{breed_id}.png")
-    build_spritesheet(draw_cat_frame, CAT_BREEDS["ginger"], ROOT / "pets" / "cat" / "spritesheet.png")
+        build_spritesheet(draw_cat_frame, pal, ROOT / "pets" / "cat" / "variants" / f"{breed_id}.png", CAT_ANIMS)
+    build_spritesheet(draw_cat_frame, CAT_BREEDS["ginger"], ROOT / "pets" / "cat" / "spritesheet.png", CAT_ANIMS)
 
     for breed_id, pal in DOG_BREEDS.items():
-        build_spritesheet(draw_dog_frame, pal, ROOT / "pets" / "dog" / "variants" / f"{breed_id}.png")
-    build_spritesheet(draw_dog_frame, DOG_BREEDS["shiba"], ROOT / "pets" / "dog" / "spritesheet.png")
+        build_spritesheet(draw_dog_frame, pal, ROOT / "pets" / "dog" / "variants" / f"{breed_id}.png", DOG_ANIMS)
+    build_spritesheet(draw_dog_frame, DOG_BREEDS["shiba"], ROOT / "pets" / "dog" / "spritesheet.png", DOG_ANIMS)
 
     draw_assets(ROOT / "assets")
     sheet = Image.open(ROOT / "pets" / "cat" / "spritesheet.png")

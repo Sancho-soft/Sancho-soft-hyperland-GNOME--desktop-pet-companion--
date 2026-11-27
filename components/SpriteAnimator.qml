@@ -15,7 +15,9 @@ Item {
         happy: { row: 4, frames: 4, fps: 8 },
         eat:   { row: 5, frames: 4, fps: 6 },
         drag:  { row: 6, frames: 4, fps: 8 },
-        climb: { row: 7, frames: 4, fps: 7 }
+        climb: { row: 7, frames: 4, fps: 7 },
+        jump:  { row: 8, frames: 4, fps: 8 },
+        fall:  { row: 9, frames: 4, fps: 8 }
     })
     property string currentAnimation: "idle"
     property bool facingLeft: false
@@ -27,8 +29,14 @@ Item {
         if (animations && animations[currentAnimation]) {
             return animations[currentAnimation];
         }
-        if (animations && animations.idle) {
-            return animations.idle;
+        if (animations) {
+            if (currentAnimation === "jump" && animations.happy) return animations.happy;
+            if (currentAnimation === "fall") {
+                if (animations.jump) return animations.jump;
+                if (animations.drag) return animations.drag;
+            }
+            if (currentAnimation === "climb" && animations.walk) return animations.walk;
+            if (animations.idle) return animations.idle;
         }
         return { row: 0, frames: 4, fps: 4 };
     }
