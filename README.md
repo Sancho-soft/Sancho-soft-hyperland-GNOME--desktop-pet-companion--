@@ -62,6 +62,31 @@ For Hyprland autostart:
   end)
   ```
 
+## GNOME Shell Extension (`extensions.gnome.org`)
+
+A pure GJS (ESM) GNOME Shell Extension (`desktop-pet-companion@sancho-soft.github.io`, supporting GNOME Shell 45–51) lives in [gnome-extension/](gnome-extension/) and follows the official [GNOME Shell Extension Review Guidelines](https://gjs.guide/extensions/review-guidelines/review-guidelines.html).
+
+### Build & Validate Upload Zip
+
+```bash
+python3 scripts/pack_gnome_extension.py
+```
+
+This validates `metadata.json`, GSettings XML (`glib-compile-schemas --strict --dry-run`), ESM JavaScript syntax (`node --check`), process isolation, and review rules, and outputs the upload-ready archive at:
+
+```text
+dist/desktop-pet-companion@sancho-soft.github.io.shell-extension.zip
+```
+
+### Local Test Installation on GNOME
+
+```bash
+./install.sh --gnome-extension
+# or via gnome-extensions CLI after building the zip:
+gnome-extensions install --force dist/desktop-pet-companion@sancho-soft.github.io.shell-extension.zip
+gnome-extensions enable desktop-pet-companion@sancho-soft.github.io
+```
+
 ## Regenerating Bundled Breed Sprites
 
 ```bash

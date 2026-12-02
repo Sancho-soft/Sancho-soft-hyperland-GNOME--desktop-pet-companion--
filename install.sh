@@ -14,7 +14,8 @@ chmod +x \
     "$PROJECT_DIR/scripts/generate_sprites.py" \
     "$PROJECT_DIR/scripts/discover_packs.py" \
     "$PROJECT_DIR/scripts/hypr_surfaces.py" \
-    "$PROJECT_DIR/scripts/state_store.py"
+    "$PROJECT_DIR/scripts/state_store.py" \
+    "$PROJECT_DIR/scripts/pack_gnome_extension.py"
 
 ln -sf "$PROJECT_DIR/hyprpet" "$BIN_DIR/hyprpet"
 ln -sf "$PROJECT_DIR/hyprpet-settings" "$BIN_DIR/hyprpet-settings"
@@ -60,6 +61,38 @@ EOF
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APP_DIR" 2>/dev/null || true
+fi
+
+INSTALL_GNOME_EXT=false
+for arg in "$@"; do
+    if [[ "$arg" == "--gnome-extension" ]]; then
+        INSTALL_GNOME_EXT=true
+    fi
+done
+if command -v gnome-shell >/dev/null 2>&1; then
+    INSTALL_GNOME_EXT=true
+fi
+
+if [[ "$INSTALL_GNOME_EXT" == true ]]; then
+    EXT_UUID="desktop-pet-companion@sancho-soft.github.io"
+    EXT_DEST="${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/$EXT_UUID"
+    mkdir -p "$EXT_DEST/schemas" "$EXT_DEST/assets" "$EXT_DEST/pets/cat/variants" "$EXT_DEST/pets/dog/variants"
+    cp "$PROJECT_DIR/gnome-extension/metadata.json" \
+       "$PROJECT_DIR/gnome-extension/extension.js" \
+       "$PROJECT_DIR/gnome-extension/petCompanion.js" \
+       "$PROJECT_DIR/gnome-extension/prefs.js" \
+       "$PROJECT_DIR/gnome-extension/petData.js" \
+       "$PROJECT_DIR/gnome-extension/stylesheet.css" \
+       "$PROJECT_DIR/LICENSE" \
+       "$EXT_DEST/"
+    cp "$PROJECT_DIR/gnome-extension/schemas/"*.gschema.xml "$EXT_DEST/schemas/"
+    cp "$PROJECT_DIR/assets/"*.png "$EXT_DEST/assets/"
+    cp "$PROJECT_DIR/pets/cat/variants/"*.png "$EXT_DEST/pets/cat/variants/"
+    cp "$PROJECT_DIR/pets/dog/variants/"*.png "$EXT_DEST/pets/dog/variants/"
+    if command -v glib-compile-schemas >/dev/null 2>&1; then
+        glib-compile-schemas "$EXT_DEST/schemas"
+    fi
+    echo "Installed GNOME Shell Extension -> $EXT_DEST"
 fi
 
 echo "Installed hyprpet -> $BIN_DIR/hyprpet"

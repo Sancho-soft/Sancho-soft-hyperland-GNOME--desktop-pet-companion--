@@ -3,4 +3,7 @@ __pycache__/
 .DS_Store
 *.swp
 *.tmp
+dist/
+**/gschemas.compiled
+
 

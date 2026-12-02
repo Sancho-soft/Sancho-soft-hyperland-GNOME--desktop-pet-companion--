@@ -1,0 +1,9 @@
+.desktop-pet-companion-speech-bubble {
+    background-color: rgba(24, 24, 37, 0.92);
+    color: #cdd6f4;
+    border: 1px solid #f2994a;
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: bold;
+}

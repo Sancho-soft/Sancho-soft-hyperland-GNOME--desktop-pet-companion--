@@ -1,0 +1,8 @@
+{
+  "uuid": "desktop-pet-companion@sancho-soft.github.io",
+  "name": "Desktop Pet Companion",
+  "description": "Pixel-art desktop cat and dog companions with breeds, widget climbing, and interactive care.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "settings-schema": "org.gnome.shell.extensions.desktop-pet-companion",
+  "url": "https://github.com/Sancho-soft/Sancho-soft-hyperland-GNOME--desktop-pet-companion--"
+}
