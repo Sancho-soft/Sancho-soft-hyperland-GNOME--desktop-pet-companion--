@@ -1,99 +1,170 @@
-# HyprPet — Desktop Pet Companion for Hyprland & GNOME
+<div align="center">
 
-A lightweight, pixel-art desktop pet companion for **Hyprland / Wayland** (native Quickshell + `wlr-layer-shell`), **GNOME Shell 45–51** (pure GJS extension in [gnome-extension/](gnome-extension/)), and **KDE / XFCE / X11** (PySide6 fallback `gnome_pet.py`).
+<img src="assets/icon.png" alt="HyprPet Icon" width="84" />
 
-Your pet lives on the desktop layer behind open applications and uses a tight rectangular hitbox (with an exact window mask on Hyprland), so it stays out of your way.
+# HyprPet — Desktop Pet Companion
 
-## Features
+**Lightweight pixel-art cats and dogs for Hyprland, GNOME Shell, and Linux desktops.**
 
-- **Desktop-First Layer**: Defaults to `WlrLayer.Bottom` on Hyprland, the desktop background layer (`_backgroundGroup`) in the GNOME Shell extension, and `WindowStaysOnBottomHint` in the PySide6 runner, with a 1-click toggle to **Above Apps**.
-- **12 Bundled Pixel-Art Breeds & Coat Colors** (32x32 per frame; `idle`, `walk`, `sit`, `sleep`, `happy`, `eat`, `drag`, `jump`, `fall`, plus cat-only `climb`):
-  - **Cat**: Ginger Tabby, Tuxedo, Calico, Siamese, Russian Blue, Snow White
-  - **Dog**: Shiba Inu, Siberian Husky, Black & Tan, Golden Retriever, Dalmatian, Tricolor Corgi
-  - Max 1 pet per species on the desktop (up to 2 bundled companions together). On Hyprland and the standalone PySide6 runner, you can also drop custom sprite packs into `~/.config/hyprpet/pets/`.
-- **Window Perching, Widgets & Wall Climbing (Cats)**:
-  - **Hyprland (Quickshell)**: Auto-detects Hyprland layer-shell widgets, Caelestia's **Desktop Clock** (`~/.config/caelestia/shell.json`), open windows (in Above Apps mode), and reserved bar margins.
-  - **GNOME Shell Extension**: Runs on the primary monitor and detects open windows (in Above Apps mode) and screen edges.
-  - Cats climb screen edges or side-climb near-top windows and leap onto window/widget tops; dogs stay grounded with zoomies and playful hops.
-- **Customization UI**:
-  - On Hyprland/standalone, open **`Pet Customization`** from your launcher for the Quickshell dashboard.
-  - On GNOME Shell, open the extension's native GTK4/Adwaita **Preferences** window.
-- **Standalone Multi-Desktop Compatibility**:
-  - `hyprpet` auto-detects Hyprland/Sway/Niri (Quickshell) vs KDE/XFCE/X11 (`gnome_pet.py`). On GNOME, prefer the native GNOME Shell Extension instead of the standalone PySide6 runner.
+[![Hyprland](https://img.shields.io/badge/Hyprland-Quickshell%20%2B%20Layer--Shell-89b4fa?style=for-the-badge&logo=wayland&logoColor=white)](shell.qml)
+[![GNOME Shell](https://img.shields.io/badge/GNOME%20Shell-45%E2%80%9351%20Extension-f2994a?style=for-the-badge&logo=gnome&logoColor=white)](gnome-extension/metadata.json)
+[![Breeds](https://img.shields.io/badge/Pixel%20Art-12%20Breeds-a6e3a1?style=for-the-badge)](docs/media/breeds-showcase.gif)
+[![License](https://img.shields.io/badge/License-MIT-cba6f7?style=for-the-badge)](LICENSE)
 
-## Requirements
+<br />
 
-- **Hyprland / wlroots**: `quickshell`, `python`
-- **GNOME / X11**: `python`, `pyside6` (`python-pyside6` on Arch/CachyOS)
+![HyprPet Desktop Demo](docs/media/hero-demo.gif)
+
+</div>
+
+---
+
+## Platform Support
+
+| Feature | Hyprland / wlroots (`shell.qml`) | GNOME Shell Extension (`gnome-extension/`) | KDE / XFCE / X11 (`gnome_pet.py`) |
+| --- | --- | --- | --- |
+| **Rendering Stack** | Quickshell + `wlr-layer-shell` | Pure GJS (ESM) + `St.ImageContent` | Python + PySide6 (Qt6) |
+| **Desktop-First Layer** | `WlrLayer.Bottom` + **Above Apps** toggle | `_backgroundGroup` + **Above Apps** toggle | `WindowStaysOnBottomHint` + **Above Apps** |
+| **Monitors** | Primary monitor | Primary monitor | Primary monitor |
+| **Window & Widget Climbing** | Layer-shell widgets, Caelestia Clock, open windows | Open windows (Above Apps) & screen edges | Screen edges |
+| **Hitbox / Input** | Tight pet bounding mask | Tight rectangular sprite actor | Tight pet window |
+| **Customization UI** | Quickshell **Pet Customization** (`settings.qml`) | Native GTK4 / Adwaita **Preferences** (`prefs.js`) | Quickshell **Pet Customization** (`settings.qml`) |
+| **Custom Sprite Packs** | `~/.config/hyprpet/pets/` | 12 bundled breeds | `~/.config/hyprpet/pets/` |
+
+---
+
+## Animations & Species Behavior
+
+Cats and dogs have distinct movement personalities and species-appropriate animations (`32×32` pixel art, nearest-neighbor scaled `2×`–`5×`):
+
+### Cat Animations — Mochi (`10` states, cat-only climbing)
+
+Cats walk to screen edges or grip the vertical sides of near-top widgets/windows (`climb`), then leap onto lower ledges (`jump` → `fall`) and perch without floating underneath cards.
+
+<div align="center">
+  <img src="docs/media/cat-animations.gif" alt="Cat Animations Showcase" />
+</div>
+
+### Dog Animations — Biscuit (`9` states, grounded zoomies & hops)
+
+Dogs stay grounded on the desktop floor with energetic `walk` zoomies, treat chasing, `eat`, and playful `jump` / `fall` hops—wall climbing and high widget perching are disabled.
+
+<div align="center">
+  <img src="docs/media/dog-animations.gif" alt="Dog Animations Showcase" />
+</div>
+
+---
+
+## 12 Bundled Breeds
+
+Up to **1 companion per species** (Cat & Dog together) can roam your desktop at once, with instant breed and coat switching:
+
+<div align="center">
+  <img src="docs/media/breeds-showcase.gif" alt="12 Bundled Pixel-Art Breeds" />
+</div>
+
+---
+
+## Controls & Interactions
+
+| Input | Action |
+| --- | --- |
+| **Left-Click** | Give headpats (`happy` hop + floating hearts & speech bubble) |
+| **Double-Click** | Trigger **Zoomies** |
+| **Left-Drag & Release** | Carry or toss your pet; cats grab edges if released near a wall or top-widget side |
+| **Right-Click** | Open care menu (Headpats, Feed Treat, Nap/Wake, Zoomies, Climb/Jump for cats, Breeds, Size, Layer, Preferences) |
+
+---
+
+## Installation & Usage
+
+### 1. GNOME Shell Extension (`45`–`51`)
+
+Build and validate the `extensions.gnome.org`-compliant package (`dist/desktop-pet-companion@sancho-soft.github.io.shell-extension.zip`):
+
+```bash
+python3 scripts/pack_gnome_extension.py
+```
+
+Install locally on GNOME:
+
+```bash
+gnome-extensions install --force dist/desktop-pet-companion@sancho-soft.github.io.shell-extension.zip
+gnome-extensions enable desktop-pet-companion@sancho-soft.github.io
+# or install unpacked directly into ~/.local/share/gnome-shell/extensions/:
+./install.sh --gnome-extension
+```
+
+### 2. Hyprland / wlroots (Quickshell)
+
+**Requirements:** `quickshell`, `python` (plus `pyside6` only if using the standalone fallback).
 
 ```bash
 # Arch / CachyOS
 pacman -S quickshell python pyside6
 ```
 
-## Quick Start
+Clone and launch:
 
 ```bash
 git clone https://github.com/Sancho-soft/Sancho-soft-hyperland-GNOME--desktop-pet-companion--.git
 cd Sancho-soft-hyperland-GNOME--desktop-pet-companion--
 
-./hyprpet                                      # Launch saved companion (auto-detects Hyprland or GNOME)
+./hyprpet                                      # Launch saved companion (auto-detects backend)
 ./hyprpet --pet cat --breed tuxedo --name Luna # Tuxedo cat named Luna
 ./hyprpet --pet dog --breed husky --name Kuro  # Siberian Husky named Kuro
-./hyprpet --backend gnome                      # Force GNOME / PySide6 backend
+./hyprpet --pet both                           # Spawn both Cat and Dog
 ./hyprpet --list                               # List bundled & custom packs and breeds
 ```
 
-### Install & Autostart
+Install launchers (`~/.local/bin/hyprpet`, **HyprPet**, and **Pet Customization**):
 
 ```bash
 ./install.sh
 ```
 
-`install.sh` installs:
-- `~/.local/bin/hyprpet` and `~/.local/bin/hyprpet-settings`
-- App launcher entries: **HyprPet** and **Pet Customization** (`~/.local/share/applications/`)
-- GNOME/XDG autostart (`~/.config/autostart/hyprpet.desktop`, automatically skipped on Hyprland)
+Hyprland autostart (`hyprland.conf`):
 
-For Hyprland autostart:
-- `hyprland.conf`: `exec-once = ~/.local/bin/hyprpet`
-- Hyprland Lua (`hypr-user.lua`):
-  ```lua
-  hl.on("hyprland.start", function()
-      hl.exec_cmd("sleep 2; /home/sancho/.local/bin/hyprpet")
-  end)
-  ```
-
-## GNOME Shell Extension (`extensions.gnome.org`)
-
-A pure GJS (ESM) GNOME Shell Extension (`desktop-pet-companion@sancho-soft.github.io`, supporting GNOME Shell 45–51) lives in [gnome-extension/](gnome-extension/) and follows the official [GNOME Shell Extension Review Guidelines](https://gjs.guide/extensions/review-guidelines/review-guidelines.html).
-
-### Build & Validate Upload Zip
-
-```bash
-python3 scripts/pack_gnome_extension.py
+```ini
+exec-once = ~/.local/bin/hyprpet
 ```
 
-This validates `metadata.json`, GSettings XML (`glib-compile-schemas --strict --dry-run`), ESM JavaScript syntax (`node --check`), process isolation, and review rules, and outputs the upload-ready archive at:
+### 3. KDE / XFCE / X11 (Standalone PySide6)
+
+```bash
+./hyprpet --backend gnome
+```
+
+---
+
+## Project Structure
 
 ```text
-dist/desktop-pet-companion@sancho-soft.github.io.shell-extension.zip
+├── gnome-extension/          # Pure GJS (ESM) GNOME Shell 45–51 extension
+│   ├── extension.js          # Extension lifecycle, adaptive timer & panel menu
+│   ├── petCompanion.js       # Companion orchestrator, drag & layer attachment
+│   ├── petPhysics.js         # Bounds, cached window ledges, cat-only climbing & AI
+│   ├── petEffects.js         # Async St.Icon particles, treats & speech bubble
+│   ├── petMenu.js            # Right-click PopupMenu builder
+│   ├── spriteView.js         # Async GdkPixbuf -> St.ImageContent nearest-neighbor view
+│   ├── petData.js            # Bundled breed/animation definitions
+│   ├── prefs.js              # GTK4 / Adwaita preferences with async sprite preview
+│   └── schemas/              # GSettings XML schema
+├── shell.qml / settings.qml  # Quickshell overlay & Pet Customization dashboard
+├── components/               # Quickshell pet physics, context menu, HUD & animator
+├── gnome_pet.py              # Standalone PySide6 fallback for KDE / XFCE / X11
+├── pets/                     # Bundled 32x32 sprite sheets & breed variants
+├── assets/                   # Icons, treats (fish/bone) & particles (heart/sparkle/zzz)
+├── docs/media/               # Animated GIF previews for README
+└── scripts/                  # Sprite generator, EGO packager, pack & surface helpers
 ```
 
-### Local Test Installation on GNOME
+---
 
-```bash
-./install.sh --gnome-extension
-# or via gnome-extensions CLI after building the zip:
-gnome-extensions install --force dist/desktop-pet-companion@sancho-soft.github.io.shell-extension.zip
-gnome-extensions enable desktop-pet-companion@sancho-soft.github.io
-```
+## Custom Sprite Packs & Regenerating Assets
 
-## Regenerating Bundled Breed Sprites
-
-```bash
-python3 scripts/generate_sprites.py
-```
+- **Custom Packs (Hyprland & standalone PySide6):** Drop a folder with `pet.json` and a `32×32` sprite sheet into `~/.config/hyprpet/pets/` and click **Reload Packs** in **Pet Customization**.
+- **Regenerate Pixel-Art Sheets:** `python3 scripts/generate_sprites.py`
 
 ## License
 

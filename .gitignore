@@ -5,5 +5,6 @@ __pycache__/
 *.tmp
 dist/
 **/gschemas.compiled
+scripts/generate_readme_media.py
 
 
