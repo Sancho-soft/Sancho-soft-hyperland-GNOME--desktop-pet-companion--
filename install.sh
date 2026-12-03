@@ -45,17 +45,17 @@ Categories=Settings;DesktopSettings;Utility;
 Keywords=pet;customization;customize;hyprpet;cat;dog;breed;color;rename;companion;desktop;widgets;climbing;size;settings;gnome;
 EOF
 
-# Also add XDG autostart entry for GNOME / KDE / XFCE (ignored on Hyprland where hypr-user.lua starts it)
+# Also add XDG autostart entry for KDE / XFCE (skipped on Hyprland/wlroots and on GNOME where the native Shell Extension runs)
 AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
 mkdir -p "$AUTOSTART_DIR"
 cat > "$AUTOSTART_DIR/hyprpet.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=HyprPet
-Comment=Desktop pet companion (GNOME / XDG autostart)
+Comment=Desktop pet companion (KDE / XFCE / XDG autostart)
 Exec=$BIN_DIR/hyprpet --backend gnome
 Icon=$PROJECT_DIR/assets/icon.png
-NotShowIn=Hyprland;sway;niri;river;
+NotShowIn=Hyprland;sway;niri;river;GNOME;
 X-GNOME-Autostart-enabled=true
 EOF
 
@@ -80,13 +80,18 @@ if [[ "$INSTALL_GNOME_EXT" == true ]]; then
     cp "$PROJECT_DIR/gnome-extension/metadata.json" \
        "$PROJECT_DIR/gnome-extension/extension.js" \
        "$PROJECT_DIR/gnome-extension/petCompanion.js" \
+       "$PROJECT_DIR/gnome-extension/petPhysics.js" \
+       "$PROJECT_DIR/gnome-extension/petEffects.js" \
+       "$PROJECT_DIR/gnome-extension/petMenu.js" \
+       "$PROJECT_DIR/gnome-extension/spriteView.js" \
        "$PROJECT_DIR/gnome-extension/prefs.js" \
        "$PROJECT_DIR/gnome-extension/petData.js" \
        "$PROJECT_DIR/gnome-extension/stylesheet.css" \
        "$PROJECT_DIR/LICENSE" \
        "$EXT_DEST/"
+    cp "$PROJECT_DIR/assets/icon.png" "$EXT_DEST/icon.png"
     cp "$PROJECT_DIR/gnome-extension/schemas/"*.gschema.xml "$EXT_DEST/schemas/"
-    cp "$PROJECT_DIR/assets/"*.png "$EXT_DEST/assets/"
+    cp "$PROJECT_DIR/assets/"{bone,fish,heart,sparkle,zzz}.png "$EXT_DEST/assets/"
     cp "$PROJECT_DIR/pets/cat/variants/"*.png "$EXT_DEST/pets/cat/variants/"
     cp "$PROJECT_DIR/pets/dog/variants/"*.png "$EXT_DEST/pets/dog/variants/"
     if command -v glib-compile-schemas >/dev/null 2>&1; then
@@ -98,5 +103,5 @@ fi
 echo "Installed hyprpet -> $BIN_DIR/hyprpet"
 echo "Installed hyprpet-settings -> $BIN_DIR/hyprpet-settings"
 echo "Installed desktop entries -> $APP_DIR/hyprpet.desktop & $APP_DIR/hyprpet-customization.desktop"
-echo "Installed GNOME XDG autostart -> $AUTOSTART_DIR/hyprpet.desktop"
+echo "Installed XDG autostart -> $AUTOSTART_DIR/hyprpet.desktop"
 echo "Custom sprite packs directory -> $CUSTOM_PACK_DIR"

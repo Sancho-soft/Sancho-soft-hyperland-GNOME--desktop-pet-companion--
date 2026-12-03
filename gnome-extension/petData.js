@@ -1,6 +1,6 @@
 import GLib from 'gi://GLib';
 
-export const MAX_PETS = 6;
+export const MAX_PETS = 2;
 
 const BUNDLED_PACKS = [
     {

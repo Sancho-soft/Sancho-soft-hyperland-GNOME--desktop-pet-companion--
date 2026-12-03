@@ -9,9 +9,9 @@ and https://gjs.guide/extensions/review-guidelines/quality-guidelines.html:
   - Strict GSettings schema check (without bundling gschemas.compiled)
   - ESM JavaScript syntax check (`node --check`)
   - metadata.json format, UUID, shell-version, and trademark checks
-  - Process isolation (no Gtk/Adw in extension.js/petCompanion.js; no Clutter/St/Meta/Shell in prefs.js; no UI toolkits in petData.js)
-  - Modularity (extension.js < 350 lines), source naming (GLib.Source.set_name_by_id), no sync disk I/O
-  - Lifecycle, logging, Cairo disposal, CSS namespace, and no unused/forbidden files in zip
+  - Process isolation (no Gtk/Adw/Gdk in shell modules; no Clutter/St/Meta/Shell/Cogl in prefs.js; only GLib in petData.js)
+  - Modularity (extension.js < 350 lines, every JS file < 750 lines), source naming, zero sync disk I/O
+  - No bare `&` in Adw Pango markup titles/subtitles, root icon.png packaged cleanly without duplicate
 """
 
 import json
@@ -30,6 +30,16 @@ SCHEMA_ID = "org.gnome.shell.extensions.desktop-pet-companion"
 ALLOWED_EXTENSIONS = {".js", ".json", ".css", ".xml", ".png"}
 ALLOWED_EXACT_NAMES = {"LICENSE"}
 FORBIDDEN_EXTENSIONS = {".py", ".pyc", ".qml", ".sh", ".so", ".compiled"}
+
+SHELL_MODULES = (
+    "extension.js",
+    "petCompanion.js",
+    "petPhysics.js",
+    "petEffects.js",
+    "petMenu.js",
+    "spriteView.js",
+)
+ALL_MODULES = SHELL_MODULES + ("petData.js", "prefs.js")
 
 
 def check_metadata() -> dict:
@@ -72,7 +82,7 @@ def check_schema():
 
 def check_js_syntax():
     js_files = sorted(EXT_DIR.glob("*.js"))
-    assert len(js_files) >= 4, "Expected extension.js, petCompanion.js, prefs.js, and petData.js"
+    assert {f.name for f in js_files} >= set(ALL_MODULES), "Missing expected JS module(s)"
     for js_file in js_files:
         subprocess.run(
             ["node", "--check", str(js_file)],
@@ -83,66 +93,76 @@ def check_js_syntax():
 
 
 def check_review_guidelines():
-    ext_js = (EXT_DIR / "extension.js").read_text(encoding="utf-8")
-    comp_js = (EXT_DIR / "petCompanion.js").read_text(encoding="utf-8")
-    prefs_js = (EXT_DIR / "prefs.js").read_text(encoding="utf-8")
-    data_js = (EXT_DIR / "petData.js").read_text(encoding="utf-8")
+    sources = {name: (EXT_DIR / name).read_text(encoding="utf-8") for name in ALL_MODULES}
     css_text = (EXT_DIR / "stylesheet.css").read_text(encoding="utf-8")
 
     # 1. Modularity & CSS namespace
-    ext_lines = len(ext_js.splitlines())
-    assert ext_lines < 350, f"extension.js should be modular (<350 lines), got {ext_lines}"
-    assert ".hyprpet-" not in css_text and ".hyprpet-" not in comp_js, (
+    ext_lines = len(sources["extension.js"].splitlines())
+    assert ext_lines < 350, f"extension.js must stay under 350 lines, got {ext_lines}"
+    for name, src in sources.items():
+        line_count = len(src.splitlines())
+        assert line_count < 750, f"{name} must stay under 750 lines, got {line_count}"
+
+    assert ".hyprpet-" not in css_text and ".hyprpet-" not in sources["petEffects.js"], (
         "CSS class names must use desktop-pet-companion prefix, not .hyprpet-"
     )
     assert ".desktop-pet-companion-speech-bubble" in css_text
 
     # 2. Process isolation checks
-    for label, shell_src in (("extension.js", ext_js), ("petCompanion.js", comp_js)):
-        for forbidden_in_ext in ("gi://Gtk", "gi://Gdk", "gi://Adw"):
-            assert forbidden_in_ext not in shell_src, f"{label} must not import {forbidden_in_ext}"
+    for name in SHELL_MODULES:
+        src = sources[name]
+        for forbidden in ("gi://Gtk", "gi://Adw"):
+            assert forbidden not in src, f"{name} must not import {forbidden}"
+        assert not re.search(r"gi://Gdk(?![A-Za-z])", src), f"{name} must not import gi://Gdk"
 
-    for forbidden_in_prefs in ("gi://Clutter", "gi://St", "gi://Meta", "gi://Shell", "resource:///org/gnome/shell/"):
-        assert forbidden_in_prefs not in prefs_js, f"prefs.js must not import {forbidden_in_prefs}"
+    prefs_src = sources["prefs.js"]
+    for forbidden in ("gi://Clutter", "gi://St", "gi://Meta", "gi://Shell", "gi://Cogl", "resource:///org/gnome/shell/"):
+        assert forbidden not in prefs_src, f"prefs.js must not import {forbidden}"
 
-    for forbidden_in_shared in ("gi://Gtk", "gi://Gdk", "gi://Adw", "gi://Clutter", "gi://St", "gi://Meta", "gi://Shell", "gi://Gio"):
-        assert forbidden_in_shared not in data_js, f"petData.js must not import {forbidden_in_shared}"
+    data_src = sources["petData.js"]
+    for forbidden in ("gi://Gtk", "gi://Gdk", "gi://Adw", "gi://Clutter", "gi://St", "gi://Meta", "gi://Shell", "gi://Gio"):
+        assert forbidden not in data_src, f"petData.js must not import {forbidden}"
 
-    # 3. Entrypoint class, lifecycle, no sync disk I/O, and source naming checks
-    assert "export default class DesktopPetExtension extends Extension" in ext_js
-    assert "export default class DesktopPetPreferences extends ExtensionPreferences" in prefs_js
-    assert "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js" in prefs_js
+    # 3. Entrypoints, zero sync disk I/O, no console.log, and source naming
+    assert "export default class DesktopPetExtension extends Extension" in sources["extension.js"]
+    assert "export default class DesktopPetPreferences extends ExtensionPreferences" in prefs_src
+    assert "resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js" in prefs_src
 
-    for label, src in (
-        ("extension.js", ext_js),
-        ("petCompanion.js", comp_js),
-        ("prefs.js", prefs_js),
-        ("petData.js", data_js),
-    ):
-        assert "console.log(" not in src, f"{label} must not call console.log()"
-        assert "imports." not in src, f"{label} must use ESM imports, not legacy imports.*"
-        assert "Clutter.Color" not in src, f"{label} must not use removed Clutter.Color"
-        assert "Clutter.Container" not in src, f"{label} must not use removed Clutter.Container"
-        assert "Clutter.Image" not in src, f"{label} must not use removed Clutter.Image"
-        assert "this._destroyed" not in src and "this._enabled" not in src, f"{label} must avoid lifecycle guard flags"
-        assert "load_contents(" not in src, f"{label} must not perform synchronous load_contents()"
-        assert "enumerate_children(" not in src, f"{label} must not perform synchronous enumerate_children()"
-        assert "hyprpet" not in src.lower(), f"{label} must not reference external hyprpet paths"
-
-    for label, src in (("extension.js", ext_js), ("petCompanion.js", comp_js), ("prefs.js", prefs_js)):
-        assert "GLib.Source.set_name_by_id(" in src, f"{label} should name GLib timeout sources via set_name_by_id()"
-
-    ext_class_body = ext_js.split("export default class DesktopPetExtension extends Extension", 1)[1]
-    assert not re.search(r"\bconstructor\s*\(", ext_class_body), "DesktopPetExtension must not define constructor()"
-    prefs_class_body = prefs_js.split("export default class DesktopPetPreferences extends ExtensionPreferences", 1)[1]
-    assert not re.search(r"\bconstructor\s*\(", prefs_class_body), "DesktopPetPreferences must not define constructor()"
-
-    # 4. Cairo context disposal check for St.DrawingArea.get_context()
-    get_ctx_count = comp_js.count("get_context()")
-    dispose_count = comp_js.count("cr.$dispose()")
-    assert get_ctx_count > 0 and dispose_count == get_ctx_count, (
-        f"Every get_context() ({get_ctx_count}) must pair with cr.$dispose() ({dispose_count})"
+    sync_io_patterns = (
+        "createFromPNG(",
+        "query_exists(",
+        "load_contents(",
+        "enumerate_children(",
+        "new_from_file(",
     )
+    for name, src in sources.items():
+        assert "console.log(" not in src, f"{name} must not call console.log()"
+        assert "imports." not in src, f"{name} must use ESM imports, not legacy imports.*"
+        assert "Clutter.Color" not in src, f"{name} must not use removed Clutter.Color"
+        assert "Clutter.Container" not in src, f"{name} must not use removed Clutter.Container"
+        assert "Clutter.Image" not in src, f"{name} must not use removed Clutter.Image"
+        assert "this._destroyed" not in src and "this._enabled" not in src, f"{name} must avoid lifecycle guard flags"
+        assert "hyprpet" not in src.lower(), f"{name} must not reference external hyprpet paths"
+        for pat in sync_io_patterns:
+            assert pat not in src, f"{name} must not perform synchronous disk I/O ({pat})"
+
+    for name in ("extension.js", "petEffects.js", "prefs.js"):
+        assert "GLib.Source.set_name_by_id(" in sources[name], (
+            f"{name} must name GLib timeout sources via set_name_by_id()"
+        )
+
+    # 4. No bare '&' in Adw Pango markup fields in prefs.js
+    bare_amp = re.search(
+        r"(?:title|subtitle|description)\s*:\s*['\"][^'\"]*&(?!amp;|lt;|gt;|quot;|apos;)",
+        prefs_src,
+    )
+    assert bare_amp is None, f"Unescaped '&' in prefs.js Adw label: {bare_amp.group(0)}"
+
+    # 5. No constructor() on Extension / ExtensionPreferences subclasses
+    ext_class_body = sources["extension.js"].split("export default class DesktopPetExtension extends Extension", 1)[1]
+    assert not re.search(r"\bconstructor\s*\(", ext_class_body), "DesktopPetExtension must not define constructor()"
+    prefs_class_body = prefs_src.split("export default class DesktopPetPreferences extends ExtensionPreferences", 1)[1]
+    assert not re.search(r"\bconstructor\s*\(", prefs_class_body), "DesktopPetPreferences must not define constructor()"
 
 
 def collect_package_files() -> list[tuple[Path, str]]:
@@ -150,12 +170,9 @@ def collect_package_files() -> list[tuple[Path, str]]:
 
     top_files = [
         "metadata.json",
-        "extension.js",
-        "petCompanion.js",
-        "prefs.js",
-        "petData.js",
         "stylesheet.css",
         f"schemas/{SCHEMA_ID}.gschema.xml",
+        *ALL_MODULES,
     ]
     for rel in top_files:
         src = EXT_DIR / rel
@@ -167,15 +184,21 @@ def collect_package_files() -> list[tuple[Path, str]]:
     if license_file.is_file():
         files.append((license_file, "LICENSE"))
 
+    root_icon = ROOT / "assets" / "icon.png"
+    if not root_icon.is_file():
+        raise AssertionError(f"Missing extension icon: {root_icon}")
+    files.append((root_icon, "icon.png"))
+
     for asset in sorted((ROOT / "assets").glob("*.png")):
+        if asset.name == "icon.png":
+            continue
         files.append((asset, f"assets/{asset.name}"))
 
     for species in ("cat", "dog"):
         variants_dir = ROOT / "pets" / species / "variants"
         for path in sorted(variants_dir.glob("*.png")):
             if path.is_file():
-                rel = path.relative_to(ROOT).as_posix()
-                files.append((path, rel))
+                files.append((path, path.relative_to(ROOT).as_posix()))
 
     for src, arcname in files:
         if src.name in ALLOWED_EXACT_NAMES:
@@ -197,7 +220,8 @@ def build_zip(files: list[tuple[Path, str]]) -> Path:
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         names = set(zf.namelist())
-        assert {"metadata.json", "extension.js", "petCompanion.js", "prefs.js", "petData.js"}.issubset(names)
+        assert {"metadata.json", "icon.png", *ALL_MODULES}.issubset(names)
+        assert "assets/icon.png" not in names, "assets/icon.png must not be duplicated when icon.png is at root"
         for name in names:
             assert not name.endswith(".py") and not name.endswith(".qml") and not name.endswith("gschemas.compiled")
             assert not name.endswith("pet.json") and not name.endswith("spritesheet.png"), (
@@ -217,8 +241,8 @@ def main():
 
     print(f"Verified metadata: {meta['uuid']} (GNOME {', '.join(meta['shell-version'])})")
     print("Verified GSettings schema: glib-compile-schemas --strict --dry-run passed")
-    print("Verified ESM syntax: node --check passed on petData.js, petCompanion.js, extension.js, prefs.js")
-    print("Verified EGO review & quality guidelines: modular files, process isolation, no sync I/O, named sources, Cairo disposal, no unused files")
+    print(f"Verified ESM syntax: node --check passed on {', '.join(ALL_MODULES)}")
+    print("Verified EGO review & quality guidelines: modular (<750 lines/file), async I/O only, no Pango '&', root icon.png, no unused files")
     print(f"Built {zip_path.relative_to(ROOT)} ({len(files)} files, {zip_path.stat().st_size} bytes)")
 
 

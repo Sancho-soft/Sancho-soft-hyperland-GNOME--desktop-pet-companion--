@@ -28,6 +28,8 @@ export default class DesktopPetExtension extends Extension {
         this._tickTimeoutId = 0;
         this._tickFast = true;
         this._statTimeoutId = 0;
+        this._statTicks = 0;
+        this._statsDirty = false;
         this._saveTimeoutId = 0;
         this._lastSavedJson = '';
 
@@ -65,7 +67,10 @@ export default class DesktopPetExtension extends Extension {
         this._statTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 12, () => {
             for (const pet of this._pets)
                 pet.tickCareStats();
-            this.scheduleSave();
+            this._statsDirty = true;
+            this._statTicks += 1;
+            if (this._statTicks % 25 === 0)
+                this.scheduleSave();
             return GLib.SOURCE_CONTINUE;
         });
         GLib.Source.set_name_by_id(this._statTimeoutId, '[desktop-pet-companion] care-stats');
@@ -83,6 +88,14 @@ export default class DesktopPetExtension extends Extension {
         if (this._saveTimeoutId) {
             GLib.Source.remove(this._saveTimeoutId);
             this._saveTimeoutId = 0;
+            this._statsDirty = true;
+        }
+
+        if (this._statsDirty && this._settings && this._pets && this._pets.length > 0) {
+            const payload = serializePetsConfig(this._pets.map(p => p.snapshot()));
+            this._lastSavedJson = payload;
+            this._settings.set_string('pets-json', payload);
+            this._statsDirty = false;
         }
 
         if (this._monitorsChangedId) {
@@ -203,7 +216,7 @@ export default class DesktopPetExtension extends Extension {
         const [removed] = this._pets.splice(index, 1);
         removed.destroy();
         for (let i = 0; i < this._pets.length; i++)
-            this._pets[i]._index = i;
+            this._pets[i].index = i;
         this.scheduleSave();
         this._rebuildIndicatorMenu();
     }
@@ -221,6 +234,7 @@ export default class DesktopPetExtension extends Extension {
                 const payload = serializePetsConfig(this._pets.map(p => p.snapshot()));
                 this._lastSavedJson = payload;
                 this._settings.set_string('pets-json', payload);
+                this._statsDirty = false;
             }
             return GLib.SOURCE_REMOVE;
         });
@@ -253,13 +267,11 @@ export default class DesktopPetExtension extends Extension {
         const show = this._settings.get_boolean('show-panel-indicator');
         if (show && !this._indicator) {
             this._indicator = new PanelMenu.Button(0.0, this.metadata.name, false);
-            const iconPath = GLib.build_filenamev([this.path, 'assets', 'icon.png']);
-            const iconProps = {style_class: 'system-status-icon'};
-            if (Gio.File.new_for_path(iconPath).query_exists(null))
-                iconProps.gicon = Gio.FileIcon.new(Gio.File.new_for_path(iconPath));
-            else
-                iconProps.icon_name = 'face-smile-symbolic';
-            this._indicator.add_child(new St.Icon(iconProps));
+            const iconPath = GLib.build_filenamev([this.path, 'icon.png']);
+            this._indicator.add_child(new St.Icon({
+                style_class: 'system-status-icon',
+                gicon: Gio.FileIcon.new(Gio.File.new_for_path(iconPath)),
+            }));
             Main.panel.addToStatusArea(this.uuid, this._indicator);
             this._rebuildIndicatorMenu();
         } else if (!show && this._indicator) {

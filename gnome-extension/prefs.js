@@ -1,8 +1,9 @@
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
+import Gdk from 'gi://Gdk';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Adw from 'gi://Adw';
-import Cairo from 'cairo';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -16,17 +17,6 @@ import {
 
 const SIZE_SCALES = [2, 3, 4, 5];
 
-function loadPngSurface(path) {
-    if (!path)
-        return null;
-    try {
-        return Cairo.ImageSurface.createFromPNG(path);
-    } catch (e) {
-        console.error(`Desktop Pet Companion: failed loading preview PNG ${path}: ${e.message}`);
-        return null;
-    }
-}
-
 export default class DesktopPetPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
@@ -35,7 +25,9 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
         let selectedIndex = 0;
         let previewAnim = 'idle';
         let previewFrame = 0;
-        let previewSurface = null;
+        let previewPixbuf = null;
+        let loadedSpritePath = '';
+        let previewCancellable = null;
         let previewTimerId = 0;
         let syncingUi = false;
 
@@ -116,13 +108,14 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
             margin_top: 8,
             margin_bottom: 8,
         });
-        const drawingArea = new Gtk.DrawingArea({
-            content_width: 96,
-            content_height: 96,
+        const previewPicture = new Gtk.Picture({
+            width_request: 96,
+            height_request: 96,
+            can_shrink: false,
             halign: Gtk.Align.CENTER,
             valign: Gtk.Align.CENTER,
         });
-        previewBox.append(drawingArea);
+        previewBox.append(previewPicture);
         previewGroup.add(previewBox);
 
         const animRow = new Adw.ComboRow({
@@ -130,8 +123,8 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
         });
         previewGroup.add(animRow);
 
-        drawingArea.set_draw_func((_area, cr, width, height) => {
-            if (!previewSurface)
+        const renderPreviewFrame = () => {
+            if (!previewPixbuf)
                 return;
             const currentPet = pets[selectedIndex] || makeDefaultPet('cat');
             const pack = getPack(currentPet.packId);
@@ -140,16 +133,58 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
             const anims = pack.animations || {};
             const spec = anims[previewAnim] || anims.idle || {row: 0, frames: 4, fps: 4};
             const row = spec.row !== undefined ? spec.row : 0;
-            const scale = Math.min(width / fw, height / fh);
+            const sx = previewFrame * fw;
+            const sy = row * fh;
+            if (sx + fw > previewPixbuf.get_width() || sy + fh > previewPixbuf.get_height())
+                return;
 
-            cr.save();
-            cr.scale(scale, scale);
-            cr.setSourceSurface(previewSurface, -previewFrame * fw, -row * fh);
-            cr.getSource().setFilter(Cairo.Filter.NEAREST);
-            cr.rectangle(0, 0, fw, fh);
-            cr.fill();
-            cr.restore();
-        });
+            const sub = previewPixbuf.new_subpixbuf(sx, sy, fw, fh);
+            const scaled = sub.scale_simple(96, 96, GdkPixbuf.InterpType.NEAREST);
+            if (scaled)
+                previewPicture.set_paintable(Gdk.Texture.new_for_pixbuf(scaled));
+        };
+
+        const loadPreviewSpriteAsync = path => {
+            if (!path || path === loadedSpritePath)
+                return;
+            loadedSpritePath = path;
+            if (previewCancellable) {
+                previewCancellable.cancel();
+                previewCancellable = null;
+            }
+
+            const cancellable = new Gio.Cancellable();
+            previewCancellable = cancellable;
+            const file = Gio.File.new_for_path(path);
+
+            file.read_async(GLib.PRIORITY_DEFAULT, cancellable, (src, res) => {
+                let stream;
+                try {
+                    stream = src.read_finish(res);
+                } catch (e) {
+                    if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                        console.error(`Desktop Pet Companion: failed opening preview PNG ${path}: ${e.message}`);
+                    return;
+                }
+
+                GdkPixbuf.Pixbuf.new_from_stream_async(stream, cancellable, (_obj, pixRes) => {
+                    let pixbuf = null;
+                    try {
+                        pixbuf = GdkPixbuf.Pixbuf.new_from_stream_finish(pixRes);
+                    } catch (e) {
+                        if (!e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                            console.error(`Desktop Pet Companion: failed decoding preview PNG ${path}: ${e.message}`);
+                    }
+                    stream.close_async(GLib.PRIORITY_DEFAULT, null, null);
+
+                    if (cancellable.is_cancelled() || !pixbuf)
+                        return;
+
+                    previewPixbuf = pixbuf;
+                    renderPreviewFrame();
+                });
+            });
+        };
 
         const restartPreviewTimer = () => {
             const currentPet = pets[selectedIndex] || makeDefaultPet('cat');
@@ -166,15 +201,15 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
             }
             previewTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervalMs, () => {
                 previewFrame = (previewFrame + 1) % frames;
-                drawingArea.queue_draw();
+                renderPreviewFrame();
                 return GLib.SOURCE_CONTINUE;
             });
             GLib.Source.set_name_by_id(previewTimerId, '[desktop-pet-companion] prefs-preview');
         };
 
-        // 2. Companion & Breed Group
+        // 2. Companion and Breed Group
         const companionGroup = new Adw.PreferencesGroup({
-            title: 'Companion & Breed',
+            title: 'Companion and Breed',
             description: 'Customize species, coat color, custom name, and active desktop pets.',
         });
         page.add(companionGroup);
@@ -218,9 +253,9 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
         manageCompanionsRow.add_suffix(removeBtn);
         companionGroup.add(manageCompanionsRow);
 
-        // 3. Desktop Layer & Behavior Group
+        // 3. Desktop Layer and Behavior Group
         const behaviorGroup = new Adw.PreferencesGroup({
-            title: 'Desktop Layer & Behavior',
+            title: 'Desktop Layer and Behavior',
         });
         page.add(behaviorGroup);
 
@@ -237,7 +272,7 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
         behaviorGroup.add(roamRow);
 
         const jumpWindowsRow = new Adw.SwitchRow({
-            title: 'Jump & Perch on Open Windows (Above Apps)',
+            title: 'Jump and Perch on Open Windows (Above Apps)',
             subtitle: 'Lets your cat leap onto top window borders when Above Apps mode is enabled.',
         });
         behaviorGroup.add(jumpWindowsRow);
@@ -261,9 +296,9 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
         settings.bind('show-panel-indicator', indicatorRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         behaviorGroup.add(indicatorRow);
 
-        // 4. Live Care & Play Actions Group
+        // 4. Live Care and Play Actions Group
         const actionsGroup = new Adw.PreferencesGroup({
-            title: 'Live Care & Play Actions',
+            title: 'Live Care and Play Actions',
             description: 'Trigger interactions on the selected desktop pet immediately.',
         });
         page.add(actionsGroup);
@@ -348,9 +383,9 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
             animRow.model = Gtk.StringList.new(animList);
             animRow.selected = Math.max(0, animList.indexOf(previewAnim));
 
-            previewSurface = loadPngSurface(breed.spritePath || pack.spritePath);
             previewFrame = 0;
-            drawingArea.queue_draw();
+            loadPreviewSpriteAsync(breed.spritePath || pack.spritePath);
+            renderPreviewFrame();
             restartPreviewTimer();
             syncingUi = false;
         };
@@ -369,7 +404,7 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
             const animList = getAnimOrder(pack);
             previewAnim = animList[animRow.selected] || 'idle';
             previewFrame = 0;
-            drawingArea.queue_draw();
+            renderPreviewFrame();
             restartPreviewTimer();
         });
 
@@ -495,9 +530,13 @@ export default class DesktopPetPreferences extends ExtensionPreferences {
                 GLib.Source.remove(previewTimerId);
                 previewTimerId = 0;
             }
+            if (previewCancellable) {
+                previewCancellable.cancel();
+                previewCancellable = null;
+            }
             Gio.Settings.unbind(indicatorRow, 'active');
             settings.disconnect(settingsChangedId);
-            previewSurface = null;
+            previewPixbuf = null;
             return false;
         });
 
